@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPost } from "@/api";
+import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import App from "@/App";
 import { renderPageData, type PageData } from "@/data";
 import { dictionaries } from "@/i18n";
@@ -112,8 +113,8 @@ describe("entry/client", () => {
 
   describe("with the data of the page", () => {
     const linkedinPosts: LinkedinPost[] = [
-      { id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand\npour un salon", publishedAt: "2026-11-24T10:30:00.000Z" },
-      { id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" },
+      createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand\npour un salon", publishedAt: "2026-11-24T10:30:00.000Z" }),
+      createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" }),
     ];
 
     function openPageWithData(path: string, pageData: PageData) {

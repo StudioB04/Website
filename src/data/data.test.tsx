@@ -1,14 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { LinkedinPost } from "@/api";
+import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./index";
 
-const post: LinkedinPost = {
+const post: LinkedinPost = createLinkedinPost({
   id: "urn:li:share:1",
   url: "https://www.linkedin.com/feed/update/urn:li:share:1/",
   text: "Bonjour",
   publishedAt: "2026-11-24T10:30:00.000Z",
-};
+});
 
 function pageWith(html: string) {
   const doc = document.implementation.createHTMLDocument();

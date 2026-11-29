@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPost } from "@/api";
+import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import type { PageData } from "@/data";
 import { dictionaries } from "@/i18n";
 import { render } from "./server";
@@ -10,8 +11,8 @@ const loadPageData = vi.hoisted(() => vi.fn<(pageId: string | null) => Promise<P
 vi.mock("./pageData", () => ({ loadPageData, getStaticData: vi.fn() }));
 
 const posts: LinkedinPost[] = [
-  { id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand pour un salon", publishedAt: "2026-11-24T10:30:00.000Z" },
-  { id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" },
+  createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand pour un salon", publishedAt: "2026-11-24T10:30:00.000Z" }),
+  createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" }),
 ];
 
 function dataOf(data: string): PageData {

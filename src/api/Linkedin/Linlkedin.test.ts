@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LINKEDIN_DEFAULT_LIMIT, LINKEDIN_MAX_COUNT, LINKEDIN_VERSION, LinkedinApiError, getAllLinkedinPosts, getLinkedinPosts } from "./Linlkedin";
+import {
+  LINKEDIN_DEFAULT_LIMIT,
+  LINKEDIN_MAX_COUNT,
+  LINKEDIN_VERSION,
+  LinkedinApiError,
+  getAllLinkedinPosts,
+  getLinkedinPostImages,
+  getLinkedinPosts,
+  mapLinkedinPostImages,
+} from "./Linlkedin";
+import { createLinkedinPost } from "./linkedinPost.fixture";
 
 const author = "urn:li:organization:2414183";
 const accessToken = "secret-token";
@@ -107,7 +117,7 @@ describe("getLinkedinPosts", () => {
 
       const { posts } = await getLinkedinPosts({ accessToken, author });
 
-      expect(posts).toEqual([
+      expect(posts).toMatchObject([
         { id: "urn:li:share:100", url: "https://www.linkedin.com/feed/update/urn:li:share:100/", text: "Bonjour", publishedAt: "2023-11-14T22:15:00.000Z" },
         { id: "urn:li:ugcPost:200", url: "https://www.linkedin.com/feed/update/urn:li:ugcPost:200/", text: "Second", publishedAt: "2023-11-14T22:16:40.000Z" },
       ]);
@@ -236,7 +246,7 @@ describe("getAllLinkedinPosts", () => {
     respondWith({ paging: { links: [nextLink(7)] }, elements: posts(4, 7) });
     respondWith({ paging: { links: [] }, elements: posts(7, 9) });
 
-    const all = await getAllLinkedinPosts({ accessToken, author });
+    const all = await getAllLinkedinPosts({ accessToken, author, enrich: false });
 
     expect(all.map(post => post.id)).toEqual(Array.from({ length: 9 }, (_, index) => `urn:li:share:${index}`));
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -251,7 +261,7 @@ describe("getAllLinkedinPosts", () => {
     respondWith({ paging: { links: [nextLink(3)] }, elements: posts(0, 3) });
     respondWith({ paging: { links: [nextLink(5)] }, elements: posts(3, 5) });
 
-    const all = await getAllLinkedinPosts({ accessToken, author, limit: 5 });
+    const all = await getAllLinkedinPosts({ accessToken, author, enrich: false, limit: 5 });
 
     expect(all).toHaveLength(5);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -261,18 +271,18 @@ describe("getAllLinkedinPosts", () => {
   it("never gives more posts than the limit, even if LinkedIn sends more", async () => {
     respondWith({ paging: { links: [nextLink(4)] }, elements: posts(0, 4) });
 
-    expect(await getAllLinkedinPosts({ accessToken, author, limit: 2 })).toHaveLength(2);
+    expect(await getAllLinkedinPosts({ accessToken, author, enrich: false, limit: 2 })).toHaveLength(2);
   });
 
   it("asks nothing when the limit is zero", async () => {
-    expect(await getAllLinkedinPosts({ accessToken, author, limit: 0 })).toEqual([]);
+    expect(await getAllLinkedinPosts({ accessToken, author, enrich: false, limit: 0 })).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("gives no post for an author who has none", async () => {
     respondWith({ paging: { links: [] }, elements: [] });
 
-    expect(await getAllLinkedinPosts({ accessToken, author })).toEqual([]);
+    expect(await getAllLinkedinPosts({ accessToken, author, enrich: false })).toEqual([]);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -281,7 +291,7 @@ describe("getAllLinkedinPosts", () => {
     respondWith({ elements: posts(1, 2) });
     const { signal } = new AbortController();
 
-    await getAllLinkedinPosts({ accessToken, author, version: "202601", signal });
+    await getAllLinkedinPosts({ accessToken, author, enrich: false, version: "202601", signal });
 
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.headers).toMatchObject({ Authorization: "Bearer secret-token", "Linkedin-Version": "202601" });
@@ -292,6 +302,194 @@ describe("getAllLinkedinPosts", () => {
   it("lets a LinkedIn error through", async () => {
     respondWith({ message: "expired" }, 401);
 
-    await expect(getAllLinkedinPosts({ accessToken, author })).rejects.toBeInstanceOf(LinkedinApiError);
+    await expect(getAllLinkedinPosts({ accessToken, author, enrich: false })).rejects.toBeInstanceOf(LinkedinApiError);
+  });
+});
+
+describe("the content of a post", () => {
+  const emptyImage = (id: string, alt: string | null = null) => ({ id, url: null, alt, aspectRatio: null });
+
+  async function readPost(overrides: Record<string, unknown> = {}) {
+    respondWith({ elements: [rawPost(overrides)] });
+    return (await getLinkedinPosts({ accessToken, author })).posts[0];
+  }
+
+  describe("state", () => {
+    it("gives the creation date, the author and no sponsoring for a plain post", async () => {
+      expect(await readPost()).toMatchObject({
+        createdAt: "2023-11-14T22:13:20.000Z",
+        modifiedAt: "2023-11-14T22:15:00.000Z",
+        author,
+        isEdited: false,
+        isSponsored: false,
+        visibility: null,
+      });
+    });
+
+    it("gives the last modification date, the visibility, the edition and the sponsoring when LinkedIn sends them", async () => {
+      const post = await readPost({ lastModifiedAt: 1_700_000_300_000, visibility: "PUBLIC", lifecycleStateInfo: { isEditedByAuthor: true }, adContext: { isDsc: true } });
+
+      expect(post).toMatchObject({ modifiedAt: "2023-11-14T22:18:20.000Z", visibility: "PUBLIC", isEdited: true, isSponsored: true });
+    });
+
+    it("falls back on the creation date for the modification date when the post was never published", async () => {
+      expect((await readPost({ publishedAt: undefined })).modifiedAt).toBe("2023-11-14T22:13:20.000Z");
+    });
+
+    it("has an empty author when LinkedIn sends none", async () => {
+      expect((await readPost({ author: undefined })).author).toBe("");
+    });
+
+    it("leaves what comes from other calls empty until the post is enriched", async () => {
+      expect(await readPost()).toMatchObject({ reactions: null, comments: null, statistics: null });
+    });
+  });
+
+  describe("media", () => {
+    it("has no media for a text post", async () => {
+      expect(await readPost({ content: {} })).toMatchObject({ images: [], video: null, document: null, article: null, poll: null, reshare: null });
+      expect(await readPost({ content: undefined })).toMatchObject({ images: [], video: null, document: null, article: null, poll: null, reshare: null });
+    });
+
+    it("gives the image of an image post with its alternative text, but no address yet", async () => {
+      const post = await readPost({ content: { media: { id: "urn:li:image:C4E1", altText: "Un stand de salon" } } });
+
+      expect(post.images).toEqual([emptyImage("urn:li:image:C4E1", "Un stand de salon")]);
+    });
+
+    it("has no alternative text when the author wrote none", async () => {
+      const post = await readPost({ content: { media: { id: "urn:li:image:C4E1", altText: "" } } });
+
+      expect(post.images).toEqual([emptyImage("urn:li:image:C4E1")]);
+    });
+
+    it("gives every image of a multi-image post, and skips what is not an image", async () => {
+      const post = await readPost({
+        content: { multiImage: { images: [{ id: "urn:li:image:A", altText: "Première" }, { id: "urn:li:image:B" }, { id: "urn:li:video:C" }, {}] } },
+      });
+
+      expect(post.images).toEqual([emptyImage("urn:li:image:A", "Première"), emptyImage("urn:li:image:B")]);
+    });
+
+    it("gives the video of a video post, without a thumbnail or a duration yet", async () => {
+      const post = await readPost({ content: { media: { id: "urn:li:video:V1", title: "La démo" } } });
+
+      expect(post.video).toEqual({ id: "urn:li:video:V1", title: "La démo", thumbnail: null, durationMs: null, aspectRatio: null });
+      expect(post.images).toEqual([]);
+    });
+
+    it("has no title for a video that has none", async () => {
+      expect((await readPost({ content: { media: { id: "urn:li:video:V1" } } })).video?.title).toBeNull();
+    });
+
+    it("gives the title of a document post", async () => {
+      const post = await readPost({ content: { media: { id: "urn:li:document:D1", title: "Catalogue 2026" } } });
+
+      expect(post.document).toEqual({ id: "urn:li:document:D1", title: "Catalogue 2026" });
+      expect(post.images).toEqual([]);
+    });
+
+    it("ignores a media of a type it does not know", async () => {
+      expect(await readPost({ content: { media: { id: "urn:li:something:1" } } })).toMatchObject({ images: [], video: null, document: null });
+    });
+  });
+
+  describe("article", () => {
+    it("gives the shared link with its title, its description and the image of its thumbnail", async () => {
+      const post = await readPost({ content: { article: { source: "https://exemple.fr/page", title: "Une page", description: "Sa description", thumbnail: "urn:li:image:T1" } } });
+
+      expect(post.article).toEqual({ url: "https://exemple.fr/page", title: "Une page", description: "Sa description", image: emptyImage("urn:li:image:T1") });
+    });
+
+    it("has empty texts and no image when LinkedIn sends only the link", async () => {
+      const post = await readPost({ content: { article: { source: "https://exemple.fr/page", thumbnail: "pas-un-urn" } } });
+
+      expect(post.article).toEqual({ url: "https://exemple.fr/page", title: "", description: "", image: null });
+    });
+
+    it("has no article without a link", async () => {
+      expect((await readPost({ content: { article: { title: "Sans lien" } } })).article).toBeNull();
+    });
+  });
+
+  describe("poll", () => {
+    it("gives the question, the options with their votes and the number of voters", async () => {
+      const post = await readPost({
+        content: { poll: { question: "Quelle couleur ?", options: [{ text: "Rouge", voteCount: 7 }, { text: "Bleu", voteCount: 0 }], uniqueVotersCount: 7 } },
+      });
+
+      expect(post.poll).toEqual({ question: "Quelle couleur ?", options: [{ text: "Rouge", votes: 7 }, { text: "Bleu", votes: 0 }], voters: 7 });
+    });
+
+    it("has no votes when LinkedIn hides the counts", async () => {
+      const post = await readPost({ content: { poll: { question: "Et vous ?", options: [{ text: "Oui" }, {}] } } });
+
+      expect(post.poll).toEqual({ question: "Et vous ?", options: [{ text: "Oui", votes: null }, { text: "", votes: null }], voters: null });
+    });
+
+    it("has no options when LinkedIn sends none, and no poll without a question", async () => {
+      expect((await readPost({ content: { poll: { question: "Seule ?" } } })).poll).toEqual({ question: "Seule ?", options: [], voters: null });
+      expect((await readPost({ content: { poll: { options: [] } } })).poll).toBeNull();
+    });
+  });
+
+  describe("reshare", () => {
+    it("gives the reshared post and the first post of the chain, with the address of the reshared one", async () => {
+      const post = await readPost({ reshareContext: { parent: "urn:li:share:7", root: "urn:li:share:3" } });
+
+      expect(post.reshare).toEqual({ parent: "urn:li:share:7", root: "urn:li:share:3", url: "https://www.linkedin.com/feed/update/urn:li:share:7/" });
+    });
+
+    it("takes the reshared post as the first of the chain when LinkedIn sends no root", async () => {
+      expect((await readPost({ reshareContext: { parent: "urn:li:share:7" } })).reshare?.root).toBe("urn:li:share:7");
+    });
+
+    it("is not a reshare without a parent", async () => {
+      expect((await readPost({ reshareContext: {} })).reshare).toBeNull();
+    });
+  });
+});
+
+describe("the images of a post", () => {
+  const image = (id: string) => ({ id, url: null, alt: null, aspectRatio: null });
+  const post = createLinkedinPost({
+    id: "urn:li:share:1",
+    images: [image("urn:li:image:A")],
+    article: { url: "https://exemple.fr", title: "Titre", description: "Description", image: image("urn:li:image:B") },
+    video: { id: "urn:li:video:V", title: null, thumbnail: image("urn:li:video:V:thumbnail"), durationMs: null, aspectRatio: null },
+  });
+
+  it("lists the images, the thumbnail of the article and the thumbnail of the video", () => {
+    expect(getLinkedinPostImages(post).map(({ id }) => id)).toEqual(["urn:li:image:A", "urn:li:image:B", "urn:li:video:V:thumbnail"]);
+  });
+
+  it("lists nothing for a post without images", () => {
+    expect(getLinkedinPostImages(createLinkedinPost({ id: "urn:li:share:2" }))).toEqual([]);
+  });
+
+  it("replaces every image, wherever it is, without changing the post it receives", () => {
+    const mapped = mapLinkedinPostImages(post, ({ id, ...rest }) => ({ ...rest, id, url: `/${id}` }));
+
+    expect(getLinkedinPostImages(mapped).map(({ url }) => url)).toEqual(["/urn:li:image:A", "/urn:li:image:B", "/urn:li:video:V:thumbnail"]);
+    expect(getLinkedinPostImages(post).every(({ url }) => url === null)).toBe(true);
+  });
+
+  it("keeps a post without article or video without article or video", () => {
+    const mapped = mapLinkedinPostImages(createLinkedinPost({ id: "urn:li:share:2" }), image => image);
+
+    expect(mapped).toMatchObject({ images: [], article: null, video: null });
+  });
+
+  it("keeps an article and a video without thumbnail without thumbnail", () => {
+    const bare = createLinkedinPost({
+      id: "urn:li:share:3",
+      article: { url: "https://exemple.fr", title: "", description: "", image: null },
+      video: { id: "urn:li:video:W", title: null, thumbnail: null, durationMs: null, aspectRatio: null },
+    });
+
+    const mapped = mapLinkedinPostImages(bare, ({ id, ...rest }) => ({ ...rest, id, url: "/x" }));
+
+    expect(mapped.article?.image).toBeNull();
+    expect(mapped.video?.thumbnail).toBeNull();
   });
 });

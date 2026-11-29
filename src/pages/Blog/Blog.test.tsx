@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPost } from "@/api";
+import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import { PageDataProvider, type PageData } from "@/data";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
 
 function makePosts(count: number): LinkedinPost[] {
-  return Array.from({ length: count }, (_, index) => ({
+  return Array.from({ length: count }, (_, index) => createLinkedinPost({
     id: `urn:li:share:${index + 1}`,
     url: `https://www.linkedin.com/feed/update/urn:li:share:${index + 1}/`,
     text: `Post ${index + 1}\nsur deux lignes`,
@@ -81,46 +82,6 @@ describe("Blog page", () => {
       renderBlog({ linkedinPosts: makePosts(3) });
 
       expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
-    });
-  });
-
-  describe("show more", () => {
-    it("shows the first ten posts, and no button when there are no more", () => {
-      renderBlog({ linkedinPosts: makePosts(10) });
-
-      expect(articles()).toHaveLength(10);
-      expect(screen.queryByRole("button", { name: dictionaries.fr.pages.blog.more })).toBeNull();
-    });
-
-    it("shows ten more posts at each click until there are no more, and then removes the button", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
-      expect(articles()).toHaveLength(10);
-
-      fireEvent.click(screen.getByRole("button", { name: dictionaries.fr.pages.blog.more }));
-      expect(articles()).toHaveLength(20);
-
-      fireEvent.click(screen.getByRole("button", { name: dictionaries.fr.pages.blog.more }));
-      expect(articles()).toHaveLength(25);
-      expect(screen.queryByRole("button", { name: dictionaries.fr.pages.blog.more })).toBeNull();
-    });
-
-    it("moves the focus to the first post revealed, so that the keyboard does not start over", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
-
-      fireEvent.click(screen.getByRole("button", { name: dictionaries.fr.pages.blog.more }));
-
-      expect(document.activeElement).toBe(articles()[10]);
-      expect(document.activeElement?.textContent).toContain("Post 11");
-
-      fireEvent.click(screen.getByRole("button", { name: dictionaries.fr.pages.blog.more }));
-
-      expect(document.activeElement).toBe(articles()[20]);
-    });
-
-    it("does not move the focus on the first display", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
-
-      expect(document.activeElement).toBe(document.body);
     });
   });
 

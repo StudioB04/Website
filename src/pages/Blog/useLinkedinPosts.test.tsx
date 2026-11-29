@@ -2,11 +2,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPost } from "@/api";
+import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import type { PageData } from "@/data";
 
 const posts: LinkedinPost[] = [
-  { id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Un", publishedAt: "2026-11-24T10:30:00.000Z" },
-  { id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Deux", publishedAt: "2026-11-20T08:00:00.000Z" },
+  createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Un", publishedAt: "2026-11-24T10:30:00.000Z" }),
+  createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Deux", publishedAt: "2026-11-20T08:00:00.000Z" }),
 ];
 
 const fetchMock = vi.fn<typeof fetch>();

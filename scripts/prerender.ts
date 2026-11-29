@@ -21,10 +21,18 @@ const root = resolve(import.meta.dirname, "..");
 const clientDir = join(root, "dist", "client");
 const serverEntry = join(root, "dist", "server", "server.js");
 
+/**
+ * Le dossier du site publié, que le code serveur lit pour copier les images des posts LinkedIn dans le site (leurs adresses LinkedIn
+ * expirent). À définir avant le premier `render()`.
+ */
+process.env.SITE_OUTPUT_DIR = clientDir;
+
 const { render, getAllRoutes, getStaticData, NOINDEX, SITE_URL } = (await import(pathToFileURL(serverEntry).href)) as ServerEntry;
 const template = await readFile(join(clientDir, "index.html"), "utf-8");
 
-// Les remplacements sont des fonctions : avec une chaîne, `$&` ou `$'` dans un texte (un post LinkedIn, un prix) seraient interprétés par `replace`.
+/**
+ * Les remplacements sont des fonctions : avec une chaîne, `$&` ou `$'` dans un texte (un post LinkedIn, un prix) seraient interprétés par `replace`.
+ */
 function fillTemplate({ html, head, data, locale }: RenderResult): string {
   return template
     .replace('<html lang="fr">', `<html lang="${locale}">`)
@@ -49,14 +57,18 @@ for (const { path } of routes) {
 await writePage(join(clientDir, "404.html"), fillTemplate(await render("/404/")));
 console.log("✓ /404.html");
 
-// Les données que la navigation interne charge à la demande (la page d'arrivée, elle, les porte dans son HTML).
+/**
+ * Les données que la navigation interne charge à la demande (la page d'arrivée, elle, les porte dans son HTML).
+ */
 for (const [file, content] of Object.entries(await getStaticData())) {
   await writePage(join(clientDir, file), JSON.stringify(content));
   console.log(`✓ ${file}`);
 }
 
 if (NOINDEX) {
-  // Préprod : pas de sitemap, et pas de `Disallow` (sinon la balise noindex ne serait jamais lue).
+  /**
+   * Préprod : pas de sitemap, et pas de `Disallow` (sinon la balise noindex ne serait jamais lue).
+   */
   await writePage(join(clientDir, "robots.txt"), "User-agent: *\nAllow: /\n");
   console.log("✓ robots.txt (préprod, noindex)");
 } else {
