@@ -62,10 +62,10 @@ describe("pages found in src/pages", () => {
     }
   });
 
-  it("has a title and a description in every language for every page (the folder must have its block in the JSON files)", () => {
+  it("has a pageTitle and a description in every language for every page (the folder must have its block in the JSON files)", () => {
     for (const locale of locales) {
       for (const pageId of getPageIds()) {
-        for (const field of ["title", "description"] as const) {
+        for (const field of ["pageTitle", "description"] as const) {
           const key = `pages.${pageId}.${field}` as MessageKey;
           const text = translate(locale, key);
 

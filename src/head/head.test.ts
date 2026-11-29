@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SITE_URL } from "@/config";
-import { escapeHtml, renderHead } from "@/head";
+import { dictionaries } from "@/i18n";
+import { escapeHtml, getPageMeta, renderHead } from "@/head";
 
 describe("head", () => {
   it("escapes HTML special characters", () => {
@@ -9,13 +10,48 @@ describe("head", () => {
 
   it("renders title, description, canonical and hreflang links", () => {
     const head = renderHead("legal", "fr");
-    expect(head).toContain("<title>Mentions légales – StudioB04</title>");
+    expect(head).toContain("<title>Mentions légales | StudioB04</title>");
     expect(head).toContain('<meta name="description"');
     expect(head).toContain(`<link rel="canonical" href="${SITE_URL}/mentions-legales/" />`);
     expect(head).toContain(`hreflang="fr" href="${SITE_URL}/mentions-legales/"`);
     expect(head).toContain(`hreflang="en" href="${SITE_URL}/en/legal-notice/"`);
     expect(head).toContain(`hreflang="x-default" href="${SITE_URL}/mentions-legales/"`);
     expect(head).toContain('<meta property="og:locale" content="fr_FR" />');
+  });
+
+  describe("page title", () => {
+    it("is the pageTitle of the page followed by the site name, added once, in every language", () => {
+      expect(getPageMeta("legal", "fr").title).toBe(`${dictionaries.fr.pages.legal.pageTitle} | StudioB04`);
+      expect(getPageMeta("legal", "en").title).toBe(`${dictionaries.en.pages.legal.pageTitle} | StudioB04`);
+      expect(renderHead("legal", "en")).toContain("<title>Legal notice | StudioB04</title>");
+    });
+
+    it("reads the pageTitle, not the title (which is the heading of the page), on every page including the home page", () => {
+      expect(getPageMeta("home", "fr").title).toBe("Accueil | StudioB04");
+      expect(getPageMeta("home", "en").title).toBe("Home | StudioB04");
+      expect(getPageMeta("web", "fr").title).toBe(`${dictionaries.fr.pages.web.pageTitle} | StudioB04`);
+      expect(getPageMeta("web", "fr").title).not.toContain(dictionaries.fr.pages.web.title);
+    });
+
+    it("gives an address without page the error title, with the 404 status", () => {
+      expect(getPageMeta(null, "fr").title).toBe("Erreur 404 | StudioB04");
+      expect(getPageMeta(null, "en").title).toBe("Error 404 | StudioB04");
+      expect(renderHead(null, "en")).toContain("<title>Error 404 | StudioB04</title>");
+    });
+
+    it("uses the same title for the browser tab and for og:title", () => {
+      const head = renderHead("legal", "fr");
+      expect(head).toContain('<meta property="og:title" content="Mentions légales | StudioB04" />');
+    });
+
+    it("has a pageTitle on every page and on the error page, in both languages, without the site name", () => {
+      for (const locale of ["fr", "en"] as const) {
+        for (const [id, page] of Object.entries(dictionaries[locale].pages)) {
+          expect("pageTitle" in page && typeof page.pageTitle === "string", `${locale}.${id}`).toBe(true);
+          if ("pageTitle" in page) expect(page.pageTitle, `${locale}.${id}`).not.toContain("StudioB04");
+        }
+      }
+    });
   });
 
   it("uses the site root as canonical for the French home page and /en/ for the English one", () => {
@@ -29,7 +65,7 @@ describe("head", () => {
   });
 
   it("marks the not found page as noindex without canonical", () => {
-    const head = renderHead("notFound", "fr");
+    const head = renderHead(null, "fr");
     expect(head).toContain('content="noindex"');
     expect(head).not.toContain("canonical");
   });

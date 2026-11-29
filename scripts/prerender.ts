@@ -5,12 +5,14 @@ import { pathToFileURL } from "node:url";
 interface RenderResult {
   html: string;
   head: string;
+  data: string;
   locale: string;
 }
 
 interface ServerEntry {
   render: (url: string) => Promise<RenderResult>;
   getAllRoutes: () => { path: string }[];
+  getStaticData: () => Promise<Record<string, unknown>>;
   SITE_URL: string;
   NOINDEX: boolean;
 }
@@ -19,11 +21,16 @@ const root = resolve(import.meta.dirname, "..");
 const clientDir = join(root, "dist", "client");
 const serverEntry = join(root, "dist", "server", "server.js");
 
-const { render, getAllRoutes, NOINDEX, SITE_URL } = (await import(pathToFileURL(serverEntry).href)) as ServerEntry;
+const { render, getAllRoutes, getStaticData, NOINDEX, SITE_URL } = (await import(pathToFileURL(serverEntry).href)) as ServerEntry;
 const template = await readFile(join(clientDir, "index.html"), "utf-8");
 
-function fillTemplate({ html, head, locale }: RenderResult): string {
-  return template.replace('<html lang="fr">', `<html lang="${locale}">`).replace("<!--app-head-->", head).replace("<!--app-html-->", html);
+// Les remplacements sont des fonctions : avec une chaîne, `$&` ou `$'` dans un texte (un post LinkedIn, un prix) seraient interprétés par `replace`.
+function fillTemplate({ html, head, data, locale }: RenderResult): string {
+  return template
+    .replace('<html lang="fr">', `<html lang="${locale}">`)
+    .replace("<!--app-head-->", () => head)
+    .replace("<!--app-html-->", () => html)
+    .replace("<!--app-data-->", () => data);
 }
 
 async function writePage(file: string, content: string) {
@@ -41,6 +48,12 @@ for (const { path } of routes) {
 
 await writePage(join(clientDir, "404.html"), fillTemplate(await render("/404/")));
 console.log("✓ /404.html");
+
+// Les données que la navigation interne charge à la demande (la page d'arrivée, elle, les porte dans son HTML).
+for (const [file, content] of Object.entries(await getStaticData())) {
+  await writePage(join(clientDir, file), JSON.stringify(content));
+  console.log(`✓ ${file}`);
+}
 
 if (NOINDEX) {
   // Préprod : pas de sitemap, et pas de `Disallow` (sinon la balise noindex ne serait jamais lue).

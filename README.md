@@ -65,7 +65,7 @@ Tous les textes sont dans `src/i18n/locales/fr.json` et `src/i18n/locales/en.jso
 
 - `site` : `site.name`, le nom du site (balises du `<head>`) ;
 - `common` : les textes partagés par les layouts : `skiplinks.{header,main,footer}` (liens d'évitement), `main-menu.title` (nom du menu principal), `buttons.{scroll-to-top,back-to-home}`, `languageSwitcher` (nom du choix de langue) et `settings` (`title` du panneau de réglages, `theme.{title,light,dark,system}` pour le choix du thème) ;
-- `pages` : un bloc par page, dont la clé est le chemin de ses dossiers en camelCase (`"home"`, `"legal"`, `"web"`, `"print.global"`), avec `title` et `description` (le `<head>`), `heading` (le `h1`, quand il diffère du `title` : `legal`), `slug` (l'adresse) et `link` (le libellé du menu). Le bloc `error` (`title` avec `{{status}}`, `intro`) est prévu pour les pages d'erreur.
+- `pages` : un bloc par page, dont la clé est le chemin de ses dossiers en camelCase (`"home"`, `"legal"`, `"web"`, `"print.global"`), avec `pageTitle` et `description` (le `<head>` : le `pageTitle` s'écrit sans le nom du site, qui est ajouté dans le code, voir « SEO »), `heading` (le `h1`, quand il diffère du `title` : `legal`), `slug` (l'adresse) et `link` (le libellé du menu). Le bloc `error` (`pageTitle` et `title` avec `{{status}}`, `text`) est prévu pour les pages d'erreur.
 
 Les composants lisent les textes avec la fonction `t`, qui prend la clé (le chemin dans le JSON, séparé par des points) et, au besoin, les valeurs à insérer :
 
@@ -89,13 +89,13 @@ Les pages `Home` et `Legal` n'affichent que du lorem ipsum (et, pour `Legal`, so
 
 ## SEO
 
-`src/head/index.ts` génère au build, pour chaque page : titre, description, URL canonique, liens `hreflang` (dont `x-default` vers le français), Open Graph, et JSON-LD sur l'accueil. La page 404 est en `noindex`, ainsi que toutes les pages de la préprod (voir « Préproduction »). Côté navigateur, `Router` met à jour le titre, la description et l'attribut `lang` à chaque changement de page. Le reste du `<head>` (canonical, `hreflang`, Open Graph, `robots`, JSON-LD) n'est écrit qu'au build et ne suit pas la navigation sans rechargement : chaque adresse a son propre HTML pré-rendu, c'est lui que lisent les moteurs de recherche.
+`src/head/index.ts` génère au build, pour chaque page : titre, description, URL canonique, liens `hreflang` (dont `x-default` vers le français), Open Graph, et JSON-LD sur l'accueil. La page 404 est en `noindex`, ainsi que toutes les pages de la préprod (voir « Préproduction »). Le titre de l'onglet est le `pageTitle` de la page suivi de ` | StudioB04` : le nom du site est ajouté une seule fois, dans `getPageMeta` (`src/head/index.ts`), donc aussi bien dans le `<title>` pré-rendu que dans `document.title` côté navigateur (`Accueil | StudioB04`, `Erreur 404 | StudioB04` pour une adresse inconnue). Le `title` du bloc n'est pas celui du `<head>`. Côté navigateur, `Router` met à jour le titre, la description et l'attribut `lang` à chaque changement de page. Le reste du `<head>` (canonical, `hreflang`, Open Graph, `robots`, JSON-LD) n'est écrit qu'au build et ne suit pas la navigation sans rechargement : chaque adresse a son propre HTML pré-rendu, c'est lui que lisent les moteurs de recherche.
 
 ## Accessibilité
 
 - Trois liens d'évitement (`SkipLink` du design system, textes traduits dans `common.skiplinks`) vers l'en-tête (`#header`), le contenu (`#main`) et le pied de page (`#footer`), placés avant l'en-tête : chaque ancre doit correspondre à un `id` présent dans la page (un test le vérifie). Repères de page : `banner` (`header`), `main` et `contentinfo` (`footer`).
 - Le menu principal (`MainNavigation`) est une `<nav>` nommée (`common.main-menu.title`) dont le lien de la page affichée porte `aria-current="page"` (`isCurrentPage`). Sur petit écran, il se range dans une fenêtre (`Dialog` du design system) ouverte par un bouton, et se referme au choix d'une page. Au survol ou au focus clavier d'un lien, un fond unique glisse d'un lien à l'autre (`::after` de la liste, positionné par ancrage CSS ; si le navigateur ne gère pas l'ancrage, le fond reste sur le lien lui-même).
-- Un fil d'Ariane (`Breadcrumb`, avant le contenu de `main`) est généré à partir de l'adresse : l'accueil (icône, nommée par `common.breadcrumb.home`), les pages mères d'une page imbriquée, puis la page courante en `aria-current="page"`. C'est une `<nav>` nommée (`common.breadcrumb.title`). Il n'apparaît ni sur l'accueil ni sur la 404. Le libellé d'une page est son `heading` (celui du `h1`), sinon son `link` (celui du menu), sinon son `title` sans ` – StudioB04`.
+- Un fil d'Ariane (`Breadcrumb`, avant le contenu de `main`) est généré à partir de l'adresse : l'accueil (icône, nommée par `common.breadcrumb.home`), les pages mères d'une page imbriquée, puis la page courante en `aria-current="page"`. C'est une `<nav>` nommée (`common.breadcrumb.title`). Il n'apparaît ni sur l'accueil ni sur la 404. Le libellé d'une page est son `heading` (celui du `h1`), sinon son `link` (celui du menu), sinon son `title`.
 - Le bouton « retour en haut » est hors de l'ordre de tabulation et de l'arbre d'accessibilité tant qu'il est caché (`inert`) ; il a un `title` et un texte pour lecteur d'écran traduits (`common.buttons.scroll-to-top`).
 - `AppLink` et `LanguageSwitcher` (non affiché pour l'instant) signalent la page courante par `aria-current` et la langue par `lang`.
 - Anneau de focus visible sur tous les éléments, fourni par le reset du design system.
@@ -142,14 +142,17 @@ Les textes attendus par les tests des pages d'erreur et de `MainLayout` sont lus
 ## Structure
 
 ```
-index.html                  modèle HTML du build (repères <!--app-head--> et <!--app-html-->, police Red Hat Display, color-scheme)
+index.html                  modèle HTML du build (repères <!--app-head-->, <!--app-html--> et <!--app-data-->, police Red Hat Display, color-scheme)
 public/                     favicon
-scripts/prerender.ts        pré-rendu : une page HTML par route, 404, sitemap, robots
+scripts/prerender.ts        pré-rendu : une page HTML par route, 404, fichiers de données (data/…json), sitemap, robots
+scripts/pageDataPlugin.ts   plugin Vite de `npm run dev` : sert data/…json et charge les LINKEDIN_* de .env.local (et ses tests)
 .github/workflows/          déploiement de la préprod sur GitHub Pages (deploy-preprod.yml)
 vite.config.ts              Vite, React, Tailwind, Vitest
 src/
   App.tsx                   fournit la langue (I18nProvider) et le design system (StudioB04Provider), et affiche <Router />
-  entry/                    client.tsx : hydratation ; server.tsx : rendu statique d'une URL (et leurs tests)
+  entry/                    client.tsx : hydratation ; server.tsx : rendu statique d'une URL ; pageData.ts : les données lues au build, côté serveur seulement (et leurs tests)
+  api/                      Linkedin/Linlkedin.ts : getLinkedinPosts (une page de posts), getAllLinkedinPosts (page après page), LinkedinApiError ; à n'appeler que depuis Node (et son test)
+  data/                     index.tsx : PageData (les données d'une page), PageDataProvider, usePageData, renderPageData (balise <script> du HTML) et readPageData (et son test)
   router/                   Router/Router.tsx : les <Route> générées (une par page de src/pages et par langue : français à la racine, anglais sous /en/ ; la 404) et la mise à jour de lang/titre/description/focus ; ErrorBoundary/ErrorBoundary.tsx : la page 500 si une page plante ; routes/ : routes.ts (getSlug, getPath, getAlternates, findPage, isCurrentPage…), pageFiles.ts (règles de nommage des pages) et pageModules.ts (pages trouvées par Vite), avec leurs tests ; index.ts exporte le tout
   head/                     index.ts : balises SEO du <head> (et son test)
   config.ts                 URL publique, sous-dossier d'hébergement (BASE_URL) et mode préprod (NOINDEX)
@@ -171,7 +174,7 @@ Pour ajouter un composant : créer `src/components/<Nom>/<Nom>.tsx` (`export def
 ## Ajouter une page
 
 1. Créer `src/pages/<Nom>/<Nom>.tsx` (`export default function <Nom>`), par exemple `src/pages/About/About.tsx` : la route existe aussitôt, il n'y a rien à déclarer ni à exporter. Une page dans un sous-dossier (`src/pages/Print/Global/Global.tsx`) a l'adresse de ses dossiers parents suivie de la sienne.
-2. Dans `locales/fr.json` et `locales/en.json`, ajouter sous `pages` un bloc dont la clé est le nom du dossier en camelCase (`"about"` ; pour une page imbriquée, le bloc `"global"` se place dans le bloc `"print"`), avec `title` et `description` (obligatoires : ils servent au `<head>`) et `slug` si l'adresse n'est pas le nom du dossier en kebab-case (`"a-propos"` / `"about"`). Les autres champs (`heading`, `intro`…) sont lus par la page avec `t("pages.about.heading")`.
+2. Dans `locales/fr.json` et `locales/en.json`, ajouter sous `pages` un bloc dont la clé est le nom du dossier en camelCase (`"about"` ; pour une page imbriquée, le bloc `"global"` se place dans le bloc `"print"`), avec `pageTitle` et `description` (obligatoires : ils servent au `<head>`) et `slug` si l'adresse n'est pas le nom du dossier en kebab-case (`"a-propos"` / `"about"`). Les autres champs (`heading`, `intro`…) sont lus par la page avec `t("pages.about.heading")`.
 3. Pour l'afficher dans le menu principal : ajouter son identifiant à la liste de `MainNavigationInner` (`src/layouts/MainNavigation/MainNavigation.tsx`, aujourd'hui `["web", "print", "enseignes", "salons"]`) et un `link` (le libellé du lien) à son bloc `pages` dans les deux langues.
 4. Lancer `npm run test:run` : un test échoue si une page n'a pas son titre et sa description dans les deux langues, et le test « renders $path » vérifie qu'elle s'affiche à chacune de ses adresses.
 
@@ -183,15 +186,30 @@ Pour ajouter un composant : créer `src/components/<Nom>/<Nom>.tsx` (`export def
 
 ## Configuration
 
-Trois variables, lues au build (aucune n'est nécessaire pour un build local ordinaire) :
+Cinq variables, lues au build (aucune n'est nécessaire pour un build local ordinaire) :
 
 | Variable        | Rôle                                                                                                | Défaut                     |
 | --------------- | --------------------------------------------------------------------------------------------------- | -------------------------- |
 | `VITE_SITE_URL` | URL publique complète, sous-dossier compris (canonical, `hreflang`, sitemap)                        | `https://www.studiob04.fr` |
 | `BASE_PATH`     | Sous-dossier d'hébergement (`/Website`). Devient le `base` de Vite et le `basename` de React Router | vide (racine du domaine)   |
 | `VITE_NOINDEX`  | `true` : mode préprod (`noindex` sur toutes les pages, pas de sitemap)                              | non défini                 |
+| `LINKEDIN_ACCESS_TOKEN` | Jeton d'accès LinkedIn, pour la page Actualités (voir ci-dessous). **Secret** : jamais de préfixe `VITE_` | non défini (page sans posts) |
+| `LINKEDIN_AUTHOR` | URN de la page LinkedIn (`urn:li:organization:123456`)                                            | non défini (page sans posts) |
 
 `BASE_PATH` n'a pas le préfixe `VITE_` car il est lu par `vite.config.ts` (Node) ; le code du site reçoit le résultat par `import.meta.env.BASE_URL`, exposé par `src/config.ts`.
+
+## Actualités (posts LinkedIn)
+
+Le site est statique : il n'y a aucun serveur au moment où un visiteur arrive. « Côté serveur » veut donc dire **au build** : `scripts/prerender.ts` appelle `render()` pour chaque adresse, et `src/entry/pageData.ts` lit alors les posts de la page LinkedIn (`getAllLinkedinPosts`, 50 posts au plus, une seule lecture par build pour le français et l'anglais). Les posts sont écrits dans le HTML de la page Actualités, ce que lisent les moteurs de recherche, et recopiés en JSON dans une balise `<script id="page-data">` : le navigateur les relit avant l'hydratation, sinon il rendrait autre chose que le serveur. La page n'affiche que les 10 premiers, « Voir plus » en révèle 10 de plus (les moteurs ne voient donc que les 10 premiers). Quand on arrive sur la page depuis une autre page du site, sans rechargement, elle charge `data/linkedin-posts.json`, écrit à côté des pages par le build.
+
+Les posts ne sont donc mis à jour qu'à chaque build : pour les rafraîchir, relancer le déploiement.
+
+**Le jeton** n'est jamais lu par le code du navigateur (LinkedIn refuse d'ailleurs ces appels, CORS) : il vient de l'environnement de Node pendant le build.
+
+- En local : copier `.env.example` en `.env.local` (ignoré par git), puis `npm run dev`, ou `npm run build` et `npm run preview`. Le build lit `.env.local` par `npm run prerender`. Le serveur de dev ne pré-rend rien : `scripts/pageDataPlugin.ts` (plugin Vite, actif pour `npm run dev` seulement) lit alors `LINKEDIN_*` dans `.env.local`, côté Node, et sert `data/linkedin-posts.json` à la page, avec les mêmes posts qu'au build. La page est rendue par le navigateur, sans HTML pré-rendu. Les posts sont lus au premier besoin, une fois par lancement : après avoir changé le jeton, relancer `npm run dev`.
+- Sur GitHub (préprod) : Settings → Secrets and variables → Actions : le secret `LINKEDIN_ACCESS_TOKEN` et la variable `LINKEDIN_AUTHOR`, lus par `deploy-preprod.yml`.
+- Jeton absent, expiré ou refusé : le build **ne s'arrête pas**. Il écrit un avertissement (`Actualités : …`) et génère la page sans posts, avec un lien vers la page LinkedIn.
+- Obtenir un jeton : créer une application sur <https://www.linkedin.com/developers/>, la rattacher à la page LinkedIn de l'entreprise, demander le produit « Community Management API » (LinkedIn le valide), puis générer un jeton avec le droit `r_organization_social` en tant qu'administrateur de la page (outil « OAuth token generator » du portail développeurs). Il dure 60 jours : le renouveler avant, sinon la page est publiée sans posts.
 
 ## Préproduction (GitHub Pages)
 

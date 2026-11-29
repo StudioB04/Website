@@ -52,17 +52,20 @@
   },
   "pages": {
     "error": {
-      "title": "Error {{status}}.",
+      "pageTitle": "Error {{status}}",
+      "title": "Error {{status}}",
       "text": "An error occurred,\nplease try again later or contact the administrator."
     },
     "home": {
+      "pageTitle": "Home",
       "title": "StudioB04 – Graphic and digital design studio",
       "description": "StudioB04 designs your digital and print materials, signs, wayfinding and trade show stands."
     },
     "legal": {
       "slug": "legal-notice",
       "link": "Legal notice",
-      "title": "Legal notice – StudioB04",
+      "pageTitle": "Legal notice",
+      "title": "Legal notice",
       "description": "Legal notice for the StudioB04 website.",
       "heading": "Legal notice",
       "date": "Last updated: **_{{date}}_**",
@@ -85,33 +88,43 @@
     },
     "web": {
       "slug": "digital",
+      "pageTitle": "Digital",
       "link": "Digital",
-      "title": "Web – StudioB04",
+      "title": "Web",
       "description": "Web projects by StudioB04."
     },
     "print": {
       "slug": "print",
       "link": "Print",
-      "title": "Print – StudioB04",
+      "pageTitle": "Print",
+      "title": "Print",
       "description": "Print projects by StudioB04."
     },
     "enseignes": {
       "slug": "signs",
       "link": "Signs & Wayfinding",
-      "title": "Signs – StudioB04",
+      "pageTitle": "Signs",
+      "title": "Signs",
       "description": "Sign projects by StudioB04."
     },
     "salons": {
       "slug": "trade-shows",
       "link": "Trade Shows & POS",
-      "title": "Trade Shows – StudioB04",
+      "pageTitle": "Trade Shows",
+      "title": "Trade Shows",
       "description": "Trade show stand projects by StudioB04."
     },
-    "actu": {
+    "blog": {
       "slug": "actuality",
       "link": "Actuality",
-      "title": "Actuality – StudioB04",
-      "description": "Actuality of the StudioB04."
+      "pageTitle": "Actuality",
+      "title": "Actuality",
+      "description": "Actuality of StudioB04.",
+      "loading": "Loading the news…",
+      "empty": "No news to show right now. Find us on LinkedIn.",
+      "more": "Show more",
+      "read": "Read on LinkedIn",
+      "read-label": "Read on LinkedIn: post from {{date}}"
     }
   }
 }
