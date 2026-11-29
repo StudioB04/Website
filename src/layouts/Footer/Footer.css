@@ -1,8 +1,17 @@
 .footer {
   position: relative;
   background-color: var(--ds-bg-tertiary);
-  margin-block-start: var(--ds-spacing-3xl);
   padding: var(--main-layout-horizontal-padding);
-  margin-block-end: var(--main-layout-horizontal-padding);
   border-radius: var(--main-layout-border-radius);
+  border: var(--ds-border-primary-1px);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-around;
+  gap: min(3vw, var(--ds-spacing-3xl));
+
+  ul {
+    inline-size: fit-content;
+  }
 }

@@ -34,6 +34,7 @@ function MainNavigationInner({ variant = "mobile", onChange }: { variant?: "desk
             label={t("common.main-menu.cta")}
             iconStart="phone-call"
             shape="pill"
+            variant="neutral"
             size={isMd ? "sm" : "lg"}
           />
         </li>

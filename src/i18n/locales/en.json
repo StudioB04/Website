@@ -3,6 +3,7 @@
     "name": "StudioB04"
   },
   "common": {
+    "copyright": "Copyright © {{year}}. All rights reserved.",
     "skiplinks": {
       "header": "Skip to main header",
       "main": "Skip to main content",
@@ -39,6 +40,10 @@
       "title": "Main menu",
       "cta": "Shall we call?"
     },
+    "breadcrumb": {
+      "title": "Breadcrumb",
+      "home": "Home"
+    },
     "buttons": {
       "scroll-to-top": "Scroll to top",
       "back-to-home": "Back to home"
@@ -48,7 +53,7 @@
   "pages": {
     "error": {
       "title": "Error {{status}}.",
-      "intro": "An error occurred,\nplease try again later or contact the administrator."
+      "text": "An error occurred,\nplease try again later or contact the administrator."
     },
     "home": {
       "title": "StudioB04 – Graphic and digital design studio",
@@ -63,19 +68,19 @@
       "date": "Last updated: **_{{date}}_**",
       "brand": {
         "title": "Trademarks and copyright",
-        "content": "The modification, reuse or retransmission of the texts and images on this site is prohibited without the prior authorization of [Mr. Thomas PIERRE](mailto:contact@studiob04.com), the owner of the site. Failure to comply with this rule will result in legal action."
+        "content": "The modification, reuse or retransmission of the texts and images on this site is prohibited without the prior authorization of **Mr. Thomas PIERRE**, the owner of the site. Failure to comply with this rule will result in legal action."
       },
       "responsability": {
         "title": "Liability",
-        "content": "[Mr. Thomas PIERRE](mailto:contact@studiob04.com) cannot be held liable for any third-party site that a visitor accesses through a hyperlink on this site. The content of third-party sites is the sole responsibility of their respective publishers. The existence of a link between this site and a third-party site in no way means that the company endorses the content of that site, still less the use that may be made of it.\n\nThe company **StudioB04** and [Mr. Thomas PIERRE](mailto:contact@studiob04.com) cannot be held liable in the event of a virus or other computer parasite transmitted through these third-party sites.\n\nUnder no circumstances shall **StudioB04** be held liable for any direct, indirect or special damages resulting from the use of the site and/or the interpretation of its content.\n\n**StudioB04** cannot be held liable for any loss of business, commercial or financial loss, or any loss of programs or data in the computer systems of visitors to this site."
+        "content": "**Mr. Thomas PIERRE** cannot be held liable for any third-party site that a visitor accesses through a hyperlink on this site. The content of third-party sites is the sole responsibility of their respective publishers. The existence of a link between this site and a third-party site in no way means that the company endorses the content of that site, still less the use that may be made of it.\n\nThe company **StudioB04** and **Mr. Thomas PIERRE** cannot be held liable in the event of a virus or other computer parasite transmitted through these third-party sites.\n\nUnder no circumstances shall **StudioB04** be held liable for any direct, indirect or special damages resulting from the use of the site and/or the interpretation of its content.\n\n**StudioB04** cannot be held liable for any loss of business, commercial or financial loss, or any loss of programs or data in the computer systems of visitors to this site."
       },
       "edition": {
         "title": "Publisher",
-        "content": "This site, its domains and all the subdomains attached to it are managed by [Mr. Thomas PIERRE](mailto:contact@studiob04.com), as webmaster. For any question about this site, please email us at this address: [contact@studiob04.com](mailto:contact@studiob04.com). The content of this site, including comments and files, is published under the responsibility of [Mr. Thomas PIERRE](mailto:contact@studiob04.com), as publication director."
+        "content": "This site, its domains and all the subdomains attached to it are managed by **Mr. Thomas PIERRE**, as webmaster. For any question about this site, please email us at this address: [contact@studiob04.com](mailto:contact@studiob04.com). The content of this site, including comments and files, is published under the responsibility of **Mr. Thomas PIERRE**, as publication director."
       },
       "hosting": {
         "title": "Hosting and content management",
-        "content": "The domain names linked to this site are managed by [OVH](https://www.ovh.com/) (registered office: 2 rue Kellermann, 59100 Roubaix, France) and administered by [Mr. Thomas PIERRE](mailto:contact@studiob04.com), as manager of the company **StudioB04**.\n\nThe site is hosted by [Netlify](https://www.netlify.com/), and its content is managed by [Mr. Thomas PIERRE](mailto:contact@studiob04.com), as webmaster."
+        "content": "The domain names linked to this site are managed by [OVH](!!https://www.ovh.com/) (registered office: 2 rue Kellermann, 59100 Roubaix, France) and administered by **Mr. Thomas PIERRE**, as manager of the company **StudioB04**.\n\nThe site is hosted by [Netlify](!!https://www.netlify.com/), and its content is managed by **Mr. Thomas PIERRE**, as webmaster."
       }
     },
     "web": {

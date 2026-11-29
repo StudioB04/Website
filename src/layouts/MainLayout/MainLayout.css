@@ -29,12 +29,13 @@
   min-block-size: 100dvh;
   margin-inline: auto;
   background-color: var(--ds-bg-primary);
+  margin-block-end: var(--main-layout-horizontal-padding);
 
   @media screen and (width > 37.5rem) {
     --main-layout-header-size-max: 5rem;
     --main-layout-header-size-min: 3rem;
     --main-layout-skew-angle: -0.25deg;
-    --main-layout-vertical-padding: var(--ds-spacing-2xl);
+    --main-layout-vertical-padding: var(--ds-spacing-5xl);
     --main-layout-horizontal-padding: var(--ds-spacing-xl);
     --main-layout-border-radius: var(--ds-radius-xl);
   }
@@ -44,7 +45,7 @@
     --main-layout-header-size-max: 6rem;
     --main-layout-header-size-min: 3.5rem;
     --main-layout-skew-angle: -0.35deg;
-    --main-layout-vertical-padding: var(--ds-spacing-xl);
+    --main-layout-vertical-padding: var(--ds-spacing-7xl);
     --main-layout-horizontal-padding: var(--ds-spacing-2xl);
     --main-layout-border-radius: var(--ds-radius-2xl);
   }
@@ -54,7 +55,17 @@
     --main-layout-header-size-max: 7rem;
     --main-layout-header-size-min: 4rem;
     --main-layout-skew-angle: -0.5deg;
-    --main-layout-vertical-padding: var(--ds-spacing-6xl);
+    --main-layout-vertical-padding: var(--ds-spacing-8xl);
+    --main-layout-horizontal-padding: var(--ds-spacing-3xl);
+    --main-layout-border-radius: var(--ds-radius-3xl);
+  }
+
+  /* xl */
+  @media screen and (width > 115rem) {
+    --main-layout-header-size-max: 8rem;
+    --main-layout-header-size-min: 4rem;
+    --main-layout-skew-angle: -0.5deg;
+    --main-layout-vertical-padding: var(--ds-spacing-5xl);
     --main-layout-horizontal-padding: var(--ds-spacing-3xl);
     --main-layout-border-radius: var(--ds-radius-3xl);
   }
@@ -141,6 +152,9 @@
   .main-layout__inner__container {
     max-inline-size: 90rem;
     margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-spacing-3xl);
   }
 
   .main-layout__inner__top-button {
@@ -158,6 +172,7 @@
     background-color: var(--ds-bg-brand-solid);
     color: var(--ds-color-white);
     box-shadow: var(--ds-box-shadow-lg);
+    z-index: 1;
     transition:
       translate var(--ds-transition-delay-regular) ease,
       opacity var(--ds-transition-delay-regular) ease;
@@ -184,4 +199,14 @@
   container-type: inline-size;
   position: relative;
   overflow: hidden;
+  margin-block-start: var(--main-layout-horizontal-padding);
+}
+
+.main-layout__subfooter {
+  flex-shrink: 0;
+  container-name: subfooter;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  margin-block-start: var(--main-layout-horizontal-padding);
 }

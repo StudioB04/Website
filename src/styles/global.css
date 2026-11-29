@@ -6,6 +6,7 @@
 @import "tailwindcss/theme.css" layer(tailwind);
 @import "tailwindcss/preflight.css" layer(tailwind);
 @import "@studio_b04/ds/styles/tailwind-theme" layer(tailwind);
+
 @import "tailwindcss/utilities.css" layer(project);
 
 @layer theme {
@@ -24,6 +25,10 @@
       background-color: var(--ds-color-gray-900);
       font-family: var(--ds-font-family-sans);
 
+      * {
+        isolation: isolate;
+      }
+
       #root {
         container-type: inline-size;
         container-name: screen;
@@ -32,6 +37,7 @@
         max-inline-size: 1920px;
         margin-inline: auto;
         overflow-x: clip;
+        color: var(--ds-text-primary);
         background-color: var(--ds-bg-primary);
       }
     }

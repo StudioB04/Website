@@ -1,6 +1,7 @@
 .sub-footer {
   text-align: center;
+  color: var(--ds-text-secondary);
   background-color: var(--ds-bg-primary);
-  font-size: var(--ds-font-size-text-xs);
+  font-size: var(--ds-font-size-text-sm);
   font-weight: var(--ds-font-weight-medium);
 }

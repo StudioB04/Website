@@ -4,10 +4,11 @@ import { useI18n } from "@/i18n";
 import { Outlet } from "react-router";
 import { Icon, SkipLink } from "@studio_b04/ds/uikit";
 import { setHTMLCustomProp } from "@studio_b04/ds/utils";
-import { Footer, Header, PreHeader } from "@/layouts";
+import { PreHeader, Header, Footer, SubFooter } from "@/layouts";
 
 import "./MainLayout.css";
 import SettingsPanel from "@/components/SettingsPanel/SettingsPanel";
+import { Breadcrumb } from "@/components";
 
 export default function MainLayout() {
   const { t } = useI18n();
@@ -51,6 +52,8 @@ export default function MainLayout() {
 
         <main id="main" ref={mainRef} className="main-layout__inner">
           <div className="main-layout__inner__container">
+            <Breadcrumb homeAsIcon className="main-layout__inner__breadcrumb" divider="chevron-right" />
+
             <Outlet />
           </div>
 
@@ -68,6 +71,10 @@ export default function MainLayout() {
         <footer id="footer" ref={footerRef} className="main-layout__footer" role="contentinfo">
           <Footer />
         </footer>
+
+        <section className="main-layout__subfooter ">
+          <SubFooter />
+        </section>
 
         <SettingsPanel />
       </div>

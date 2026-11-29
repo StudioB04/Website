@@ -105,7 +105,7 @@
       width: anchor-size(width);
       height: anchor-size(height);
       border-radius: var(--ds-radius-xs);
-      background-color: var(--ds-bg-brand-primary);
+      background-color: var(--ds-bg-brand-solid);
       box-shadow: var(--ds-box-shadow-lg);
       opacity: 0;
       pointer-events: none;
@@ -116,7 +116,7 @@
 
     &:has(.main-navigation__inner__list__item__link:is(:hover, :focus-visible, [aria-current="page"])) {
       &::after {
-        opacity: 1;
+        opacity: 0.1;
       }
 
       .main-navigation__inner__list__item__link:is(:hover, :focus-visible) {
