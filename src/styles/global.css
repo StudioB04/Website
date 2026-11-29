@@ -34,8 +34,6 @@
         container-name: screen;
         min-block-size: 100dvh;
         inline-size: 100dvw;
-        max-inline-size: 1920px;
-        margin-inline: auto;
         overflow-x: clip;
         color: var(--ds-text-primary);
         background-color: var(--ds-bg-primary);

@@ -1,18 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import { PageDataProvider, type PageData } from "@/data";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
 
-function makePosts(count: number): LinkedinPost[] {
-  return Array.from({ length: count }, (_, index) => createLinkedinPost({
-    id: `urn:li:share:${index + 1}`,
-    url: `https://www.linkedin.com/feed/update/urn:li:share:${index + 1}/`,
-    text: `Post ${index + 1}\nsur deux lignes`,
-    publishedAt: new Date(Date.UTC(2026, 10, 24 - index, 10, 30)).toISOString(),
-  }));
+function makePosts(count: number) {
+  return createLinkedinData(
+    Array.from({ length: count }, (_, index) =>
+      createLinkedinPost({
+        id: `urn:li:share:${index + 1}`,
+        commentary: `Post ${index + 1}\nsur deux lignes`,
+        createdAt: Date.UTC(2026, 10, 24 - index, 10, 30),
+      }),
+    ),
+  );
 }
 
 function renderBlog(data: PageData, locale: Locale = "fr") {
@@ -88,7 +90,7 @@ describe("Blog page", () => {
   describe("without posts", () => {
     it.each([
       { name: "the build could not read the posts", data: { linkedinPosts: null } },
-      { name: "there is no post", data: { linkedinPosts: [] } },
+      { name: "there is no post", data: { linkedinPosts: createLinkedinData([]) } },
     ])("says so and points to the LinkedIn page when $name", ({ data }) => {
       renderBlog(data);
 

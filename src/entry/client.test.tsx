@@ -2,8 +2,7 @@ import { act, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import App from "@/App";
 import { renderPageData, type PageData } from "@/data";
 import { dictionaries } from "@/i18n";
@@ -112,10 +111,10 @@ describe("entry/client", () => {
   });
 
   describe("with the data of the page", () => {
-    const linkedinPosts: LinkedinPost[] = [
-      createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand\npour un salon", publishedAt: "2026-11-24T10:30:00.000Z" }),
-      createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" }),
-    ];
+    const linkedinPosts = createLinkedinData([
+      createLinkedinPost({ id: "urn:li:share:1", commentary: "Nouveau stand\npour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
+      createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+    ]);
 
     function openPageWithData(path: string, pageData: PageData) {
       const container = openPage(path, prerendered(path, "/", pageData));

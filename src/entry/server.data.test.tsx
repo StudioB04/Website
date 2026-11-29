@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import type { PageData } from "@/data";
 import { dictionaries } from "@/i18n";
 import { render } from "./server";
@@ -10,10 +9,10 @@ const loadPageData = vi.hoisted(() => vi.fn<(pageId: string | null) => Promise<P
 
 vi.mock("./pageData", () => ({ loadPageData, getStaticData: vi.fn() }));
 
-const posts: LinkedinPost[] = [
-  createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Nouveau stand pour un salon", publishedAt: "2026-11-24T10:30:00.000Z" }),
-  createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Prix : $& 100 € </script>", publishedAt: "2026-11-20T08:00:00.000Z" }),
-];
+const linkedin = createLinkedinData([
+  createLinkedinPost({ id: "urn:li:share:1", commentary: "Nouveau stand pour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
+  createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+]);
 
 function dataOf(data: string): PageData {
   return JSON.parse(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))) as PageData;
@@ -21,7 +20,7 @@ function dataOf(data: string): PageData {
 
 beforeEach(() => {
   loadPageData.mockReset();
-  loadPageData.mockImplementation(async pageId => (pageId === "blog" ? { linkedinPosts: posts } : {}));
+  loadPageData.mockImplementation(async pageId => (pageId === "blog" ? { linkedinPosts: linkedin } : {}));
 });
 
 describe("entry-server and the data of the pages", () => {
@@ -55,7 +54,7 @@ describe("entry-server and the data of the pages", () => {
 
     expect(data).toMatch(/^<script type="application\/json" id="page-data">/);
     expect(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))).not.toContain("<");
-    expect(dataOf(data)).toEqual({ linkedinPosts: posts });
+    expect(dataOf(data)).toEqual({ linkedinPosts: linkedin });
   });
 
   it("has no data script on the other pages", async () => {

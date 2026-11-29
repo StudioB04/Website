@@ -2,13 +2,16 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import type { PageData } from "@/data";
 
 const posts: LinkedinPost[] = [
-  createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Un", publishedAt: "2026-11-24T10:30:00.000Z" }),
-  createLinkedinPost({ id: "urn:li:share:2", url: "https://www.linkedin.com/feed/update/urn:li:share:2/", text: "Deux", publishedAt: "2026-11-20T08:00:00.000Z" }),
+  createLinkedinPost({ id: "urn:li:share:1", commentary: "Un" }),
+  createLinkedinPost({ id: "urn:li:share:2", commentary: "Deux" }),
 ];
+const images = { results: { "urn:li:image:A": { downloadUrl: "https://example.com/a.jpg" } }, statuses: {}, errors: {} };
+const data = createLinkedinData(posts, { images });
+const ready = { status: "ready", posts, images, videos: null, socialMetadata: null };
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -23,7 +26,7 @@ async function renderUseLinkedinPosts(data: PageData = {}) {
 }
 
 function respondWithPosts() {
-  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(posts)));
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(data)));
 }
 
 beforeEach(() => {
@@ -38,17 +41,17 @@ afterEach(() => {
 
 describe("useLinkedinPosts", () => {
   describe("with the posts in the page (arrival on the news page)", () => {
-    it("gives the posts of the page without asking for anything", async () => {
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: posts });
+    it("gives the posts of the page, and what LinkedIn answered besides, without asking for anything", async () => {
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: data });
 
-      expect(result.current).toEqual({ status: "ready", posts });
+      expect(result.current).toEqual(ready);
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("gives an empty list when the build found no post", async () => {
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: [] });
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinData([]) });
 
-      expect(result.current).toEqual({ status: "ready", posts: [] });
+      expect(result.current).toEqual({ status: "ready", posts: [], images: null, videos: null, socialMetadata: null });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -67,7 +70,7 @@ describe("useLinkedinPosts", () => {
       const { result } = await renderUseLinkedinPosts();
 
       expect(result.current).toEqual({ status: "loading" });
-      await waitFor(() => expect(result.current).toEqual({ status: "ready", posts }));
+      await waitFor(() => expect(result.current).toEqual(ready));
       expect(String(fetchMock.mock.calls[0][0])).toBe("/data/linkedin-posts.json");
     });
 
@@ -89,7 +92,7 @@ describe("useLinkedinPosts", () => {
 
       const again = renderHook(() => useLinkedinPosts(), { wrapper });
 
-      expect(again.result.current).toEqual({ status: "ready", posts });
+      expect(again.result.current).toEqual(ready);
       expect(fetchMock).toHaveBeenCalledOnce();
     });
 
@@ -97,6 +100,7 @@ describe("useLinkedinPosts", () => {
       { name: "the file does not exist (the build had no posts)", respond: () => fetchMock.mockResolvedValueOnce(new Response("", { status: 404 })) },
       { name: "the network fails", respond: () => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")) },
       { name: "the file is not JSON", respond: () => fetchMock.mockResolvedValueOnce(new Response("<html>")) },
+      { name: "the file says that the build could not read the posts", respond: () => fetchMock.mockResolvedValueOnce(new Response("null")) },
     ])("says that the posts are unavailable when $name", async ({ respond }) => {
       respond();
 
@@ -114,7 +118,7 @@ describe("useLinkedinPosts", () => {
 
       const again = renderHook(() => useLinkedinPosts(), { wrapper });
 
-      await waitFor(() => expect(again.result.current).toEqual({ status: "ready", posts }));
+      await waitFor(() => expect(again.result.current).toEqual(ready));
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 

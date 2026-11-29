@@ -1,14 +1,18 @@
-import { Button, Markdown } from "@studio_b04/ds/uikit";
+import type { LinkedinPost } from "@/api";
+import clsx from "clsx";
 
-export default function LinkedinPost({ data }: { data: any }) {
+import "./LinkedinPost.css";
+
+export default function LinkedinPost(data: LinkedinPost) {
   console.log(data);
+
+  const { id, text, url, article, createdAt, publishedAt, document, images, video, comments, reactions } = data;
+
+  console.log(images);
+
   return (
-    <article id={data.id} className="whitespace-pre-line p-xl bg-primary border border-primary rounded-xl overflow-hidden flex flex-col gap-xl">
-      {data.images?.map((image: { id: string; url: string; alt: string; aspectRatio: string }, index: number) => (
-        <img key={index} src={image.url} alt={image.alt} className="inline-full rounded-sm" style={{ aspectRatio: image.aspectRatio }} />
-      ))}
-      <Markdown>{data.text}</Markdown>
-      <Button href={data.url} external label="View on LinkedIn" />
+    <article id={id} className={clsx("linkedin-post", article && "linkedin-post--repost", images && "linkedin-post--image", video && "linkedin-post--video")}>
+      {images?.[0] && <img className="linkedin-post__image" src={images[0].url || ""} alt={images[0].alt || ""} id={images[0].id} />}
     </article>
   );
 }

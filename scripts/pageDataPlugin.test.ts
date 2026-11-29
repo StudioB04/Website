@@ -11,7 +11,12 @@ const { isRunnableDevEnvironment } = vi.hoisted(() => ({ isRunnableDevEnvironmen
 
 vi.mock("vite", async importOriginal => ({ ...(await importOriginal<typeof import("vite")>()), isRunnableDevEnvironment }));
 
-const POSTS = [{ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Bonjour", publishedAt: "2026-11-24T10:30:00.000Z" }];
+const POSTS = {
+  posts: { elements: [{ id: "urn:li:share:1", author: "urn:li:organization:2414183", commentary: "Bonjour", createdAt: 1_795_000_000_000 }] },
+  images: null,
+  videos: null,
+  socialMetadata: null,
+};
 const folders: string[] = [];
 
 async function envFolder(content: string): Promise<string> {

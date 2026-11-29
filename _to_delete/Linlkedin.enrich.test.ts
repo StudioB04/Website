@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LINKEDIN_BATCH_SIZE, LINKEDIN_STATISTICS_BATCH_SIZE, LINKEDIN_VERSION, enrichLinkedinPosts, getAllLinkedinPosts } from "./Linlkedin";
+import { LINKEDIN_BATCH_SIZE, LINKEDIN_VERSION, enrichLinkedinPosts, getAllLinkedinPosts } from "./Linlkedin";
 import type { LinkedinImage, LinkedinPost } from "./Linlkedin";
 import { createLinkedinPost } from "./linkedinPost.fixture";
 
@@ -44,7 +44,7 @@ describe("enrichLinkedinPosts", () => {
     it("asks the images by their URN in one call, as a Rest.li list with encoded URNs", async () => {
       serve({ "/rest/images": { results: {} } });
 
-      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A"), image("urn:li:image:B")] })], { accessToken, author });
+      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A"), image("urn:li:image:B")] })], { accessToken });
 
       expect(calls("/rest/images")).toEqual(["https://api.linkedin.com/rest/images?ids=List(urn%3Ali%3Aimage%3AA,urn%3Ali%3Aimage%3AB)"]);
     });
@@ -53,20 +53,28 @@ describe("enrichLinkedinPosts", () => {
       serve({
         "/rest/images": {
           results: {
-            "urn:li:image:A": { downloadUrl: "https://media.licdn.com/a.jpg", altText: "Texte de LinkedIn", aspectRatioWidth: 4, aspectRatioHeight: 3, status: "AVAILABLE" },
+            "urn:li:image:A": {
+              downloadUrl: "https://media.licdn.com/a.jpg",
+              altText: "Texte de LinkedIn",
+              aspectRatioWidth: 4,
+              aspectRatioHeight: 3,
+              status: "AVAILABLE",
+            },
           },
         },
       });
 
-      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")] })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")] })], { accessToken });
 
-      expect(post.images).toEqual([{ id: "urn:li:image:A", url: "https://media.licdn.com/a.jpg", alt: "Texte de LinkedIn", aspectRatio: { width: 4, height: 3 } }]);
+      expect(post.images).toEqual([
+        { id: "urn:li:image:A", url: "https://media.licdn.com/a.jpg", alt: "Texte de LinkedIn", aspectRatio: { width: 4, height: 3 } },
+      ]);
     });
 
     it("keeps the alternative text of the author over the one of the image", async () => {
       serve({ "/rest/images": { results: { "urn:li:image:A": { downloadUrl: "https://media.licdn.com/a.jpg", altText: "Texte de l'image" } } } });
 
-      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A", "Texte de l'auteur")] })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A", "Texte de l'auteur")] })], { accessToken });
 
       expect(post.images[0].alt).toBe("Texte de l'auteur");
     });
@@ -74,7 +82,7 @@ describe("enrichLinkedinPosts", () => {
     it("leaves an image without address when LinkedIn gives none for it (missing, or not ready)", async () => {
       serve({ "/rest/images": { results: { "urn:li:image:B": { status: "PROCESSING", downloadUrl: "", aspectRatioWidth: 0, aspectRatioHeight: 9 } } } });
 
-      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A"), image("urn:li:image:B")] })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A"), image("urn:li:image:B")] })], { accessToken });
 
       expect(post.images).toEqual([image("urn:li:image:A"), image("urn:li:image:B")]);
     });
@@ -83,7 +91,7 @@ describe("enrichLinkedinPosts", () => {
       serve({ "/rest/images": { results: {} } });
       const video = { id: "urn:li:video:V", title: null, thumbnail: image("urn:li:video:V:thumbnail"), durationMs: null, aspectRatio: null };
 
-      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")] }), share(2, { images: [image("urn:li:image:A")], video })], { accessToken, author });
+      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")] }), share(2, { images: [image("urn:li:image:A")], video })], { accessToken });
 
       expect(calls("/rest/images")).toHaveLength(1);
       expect(calls("/rest/images")[0]).toContain("ids=List(urn%3Ali%3Aimage%3AA)");
@@ -93,7 +101,7 @@ describe("enrichLinkedinPosts", () => {
       serve({ "/rest/images": { results: { "urn:li:image:T": { downloadUrl: "https://media.licdn.com/t.jpg" } } } });
       const article = { url: "https://exemple.fr", title: "Titre", description: "", image: image("urn:li:image:T") };
 
-      const [post] = await enrichLinkedinPosts([share(1, { article })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { article })], { accessToken });
 
       expect(post.article?.image?.url).toBe("https://media.licdn.com/t.jpg");
     });
@@ -102,15 +110,15 @@ describe("enrichLinkedinPosts", () => {
       serve({ "/rest/images": { results: {} } });
       const images = Array.from({ length: LINKEDIN_BATCH_SIZE + 5 }, (_, index) => image(`urn:li:image:${index}`));
 
-      await enrichLinkedinPosts([share(1, { images })], { accessToken, author });
+      await enrichLinkedinPosts([share(1, { images })], { accessToken });
 
       expect(calls("/rest/images").map(url => decodeURIComponent(url).split("urn:li:image:").length - 1)).toEqual([LINKEDIN_BATCH_SIZE, 5]);
     });
 
     it("asks nothing when no post has an image", async () => {
-      serve({ "/rest/socialMetadata": { results: {} }, "/rest/organizationalEntityShareStatistics": { elements: [] } });
+      serve({ "/rest/socialMetadata": { results: {} } });
 
-      await enrichLinkedinPosts([share(1)], { accessToken, author });
+      await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(calls("/rest/images")).toEqual([]);
       expect(calls("/rest/videos")).toEqual([]);
@@ -123,7 +131,7 @@ describe("enrichLinkedinPosts", () => {
     it("asks the videos by their URN in one call", async () => {
       serve({ "/rest/videos": { results: {} } });
 
-      await enrichLinkedinPosts([share(1, { video })], { accessToken, author });
+      await enrichLinkedinPosts([share(1, { video })], { accessToken });
 
       expect(calls("/rest/videos")).toEqual(["https://api.linkedin.com/rest/videos?ids=List(urn%3Ali%3Avideo%3AV1)"]);
     });
@@ -131,11 +139,20 @@ describe("enrichLinkedinPosts", () => {
     it("gives the video its duration, its ratio and a thumbnail named after it", async () => {
       serve({
         "/rest/videos": {
-          results: { "urn:li:video:V1": { status: "AVAILABLE", duration: 32_066, aspectRatioWidth: 16, aspectRatioHeight: 9, thumbnail: "https://media.licdn.com/v.jpg", downloadUrl: "https://dms.licdn.com/x" } },
+          results: {
+            "urn:li:video:V1": {
+              status: "AVAILABLE",
+              duration: 32_066,
+              aspectRatioWidth: 16,
+              aspectRatioHeight: 9,
+              thumbnail: "https://media.licdn.com/v.jpg",
+              downloadUrl: "https://dms.licdn.com/x",
+            },
+          },
         },
       });
 
-      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken });
 
       expect(post.video).toEqual({
         id: "urn:li:video:V1",
@@ -149,7 +166,7 @@ describe("enrichLinkedinPosts", () => {
     it("has no thumbnail, duration or ratio when LinkedIn gives none", async () => {
       serve({ "/rest/videos": { results: { "urn:li:video:V1": { status: "PROCESSING" } } } });
 
-      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken });
 
       expect(post.video).toEqual(video);
     });
@@ -157,7 +174,7 @@ describe("enrichLinkedinPosts", () => {
     it("keeps a video LinkedIn does not know as it is", async () => {
       serve({ "/rest/videos": { results: {} } });
 
-      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken });
 
       expect(post.video).toEqual(video);
     });
@@ -165,7 +182,11 @@ describe("enrichLinkedinPosts", () => {
 
   describe("reactions and comments", () => {
     const metadata = {
-      reactionSummaries: { LIKE: { reactionType: "LIKE", count: 12 }, PRAISE: { reactionType: "PRAISE", count: 3 }, EMPATHY: { reactionType: "EMPATHY", count: 0 } },
+      reactionSummaries: {
+        LIKE: { reactionType: "LIKE", count: 12 },
+        PRAISE: { reactionType: "PRAISE", count: 3 },
+        EMPATHY: { reactionType: "EMPATHY", count: 0 },
+      },
       commentsState: "OPEN",
       commentSummary: { count: 5, topLevelCount: 3 },
       entity: "urn:li:share:1",
@@ -174,7 +195,7 @@ describe("enrichLinkedinPosts", () => {
     it("asks the social metadata of all the posts in one call", async () => {
       serve({ "/rest/socialMetadata": { results: {} } });
 
-      await enrichLinkedinPosts([share(1), createLinkedinPost({ id: "urn:li:ugcPost:2" })], { accessToken, author });
+      await enrichLinkedinPosts([share(1), createLinkedinPost({ id: "urn:li:ugcPost:2" })], { accessToken });
 
       expect(calls("/rest/socialMetadata")).toEqual(["https://api.linkedin.com/rest/socialMetadata?ids=List(urn%3Ali%3Ashare%3A1,urn%3Ali%3AugcPost%3A2)"]);
     });
@@ -182,7 +203,7 @@ describe("enrichLinkedinPosts", () => {
     it("gives the total and the count of each type of reaction, without the types nobody used", async () => {
       serve({ "/rest/socialMetadata": { results: { "urn:li:share:1": metadata } } });
 
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(post.reactions).toEqual({ total: 15, byType: { LIKE: 12, PRAISE: 3 } });
     });
@@ -190,7 +211,7 @@ describe("enrichLinkedinPosts", () => {
     it("gives the comments with and without the replies, and whether they are open", async () => {
       serve({ "/rest/socialMetadata": { results: { "urn:li:share:1": metadata } } });
 
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(post.comments).toEqual({ total: 5, topLevel: 3, state: "OPEN" });
     });
@@ -198,7 +219,7 @@ describe("enrichLinkedinPosts", () => {
     it("counts zero reactions and zero comments for a post nobody reacted to", async () => {
       serve({ "/rest/socialMetadata": { results: { "urn:li:share:1": { entity: "urn:li:share:1" } } } });
 
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(post.reactions).toEqual({ total: 0, byType: {} });
       expect(post.comments).toEqual({ total: 0, topLevel: 0, state: null });
@@ -207,7 +228,7 @@ describe("enrichLinkedinPosts", () => {
     it("names a type after its key when the summary does not repeat it, and ignores a count that is not a number", async () => {
       serve({ "/rest/socialMetadata": { results: { "urn:li:share:1": { reactionSummaries: { INTEREST: { count: 2 }, MAYBE: { reactionType: "MAYBE" } } } } } });
 
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(post.reactions).toEqual({ total: 2, byType: { INTEREST: 2 } });
     });
@@ -215,7 +236,7 @@ describe("enrichLinkedinPosts", () => {
     it("leaves reactions and comments empty for a post LinkedIn gives nothing about", async () => {
       serve({ "/rest/socialMetadata": { results: { "urn:li:share:2": metadata } } });
 
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const [post] = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(post).toMatchObject({ reactions: null, comments: null });
     });
@@ -223,93 +244,24 @@ describe("enrichLinkedinPosts", () => {
     it(`splits the posts in calls of ${LINKEDIN_BATCH_SIZE}`, async () => {
       serve({ "/rest/socialMetadata": { results: {} } });
 
-      await enrichLinkedinPosts(Array.from({ length: LINKEDIN_BATCH_SIZE + 1 }, (_, index) => share(index)), { accessToken, author });
+      await enrichLinkedinPosts(
+        Array.from({ length: LINKEDIN_BATCH_SIZE + 1 }, (_, index) => share(index)),
+        { accessToken },
+      );
 
       expect(calls("/rest/socialMetadata")).toHaveLength(2);
     });
   });
 
-  describe("statistics", () => {
-    const path = "/rest/organizationalEntityShareStatistics";
-
-    it("asks the statistics of the shares and of the UGC posts of the page, in the same call", async () => {
-      serve({ [path]: { elements: [] } });
-
-      await enrichLinkedinPosts([share(1), createLinkedinPost({ id: "urn:li:ugcPost:2" })], { accessToken, author });
-
-      expect(calls(path)).toEqual([
-        `https://api.linkedin.com${path}?q=organizationalEntity&organizationalEntity=urn%3Ali%3Aorganization%3A2414183&shares=List(urn%3Ali%3Ashare%3A1)&ugcPosts=List(urn%3Ali%3AugcPost%3A2)`,
-      ]);
-    });
-
-    it("leaves out the list of a kind of post there is none of", async () => {
-      serve({ [path]: { elements: [] } });
-
-      await enrichLinkedinPosts([share(1)], { accessToken, author });
-
-      expect(calls(path)[0]).not.toContain("ugcPosts");
-    });
-
-    it("gives the impressions, the clicks, the shares and the engagement of each post", async () => {
-      serve({
-        [path]: {
-          elements: [
-            { share: "urn:li:share:1", totalShareStatistics: { impressionCount: 5287, uniqueImpressionsCount: 4100, clickCount: 78, shareCount: 5, likeCount: 14, commentCount: 24, engagement: 0.0228 } },
-            { ugcPost: "urn:li:ugcPost:2", totalShareStatistics: { impressionCount: 10, clickCount: 1 } },
-          ],
-        },
-      });
-
-      const posts = await enrichLinkedinPosts([share(1), createLinkedinPost({ id: "urn:li:ugcPost:2" })], { accessToken, author });
-
-      expect(posts[0].statistics).toEqual({ impressions: 5287, uniqueImpressions: 4100, clicks: 78, shares: 5, engagement: 0.0228 });
-      expect(posts[1].statistics).toEqual({ impressions: 10, uniqueImpressions: 0, clicks: 1, shares: 0, engagement: 0 });
-    });
-
-    it("counts zero for a post LinkedIn leaves out because nothing happened on it", async () => {
-      serve({ [path]: { elements: [{ share: "urn:li:share:1" }] } });
-
-      const posts = await enrichLinkedinPosts([share(1), share(2)], { accessToken, author });
-
-      const zero = { impressions: 0, uniqueImpressions: 0, clicks: 0, shares: 0, engagement: 0 };
-      expect(posts.map(post => post.statistics)).toEqual([zero, zero]);
-    });
-
-    it(`splits the posts in calls of ${LINKEDIN_STATISTICS_BATCH_SIZE}`, async () => {
-      serve({ [path]: { elements: [] } });
-
-      await enrichLinkedinPosts(Array.from({ length: LINKEDIN_STATISTICS_BATCH_SIZE + 1 }, (_, index) => share(index)), { accessToken, author });
-
-      expect(calls(path)).toHaveLength(2);
-    });
-
-    it("reads no statistics for the posts of a member: only a page has them", async () => {
-      serve({ "/rest/socialMetadata": { results: {} } });
-
-      const [post] = await enrichLinkedinPosts([share(1)], { accessToken, author: "urn:li:person:abc" });
-
-      expect(calls(path)).toEqual([]);
-      expect(post.statistics).toBeNull();
-    });
-
-    it("reads no statistics for a post that is neither a share nor a UGC post", async () => {
-      serve({ "/rest/socialMetadata": { results: {} } });
-
-      await enrichLinkedinPosts([createLinkedinPost({ id: "urn:li:groupPost:1" })], { accessToken, author });
-
-      expect(calls(path)).toEqual([]);
-    });
-  });
-
   describe("requests", () => {
     it("sends the token, the version and the signal on every request", async () => {
-      serve({ "/rest/images": { results: {} }, "/rest/videos": { results: {} }, "/rest/socialMetadata": { results: {} }, "/rest/organizationalEntityShareStatistics": { elements: [] } });
+      serve({ "/rest/images": { results: {} }, "/rest/videos": { results: {} }, "/rest/socialMetadata": { results: {} } });
       const { signal } = new AbortController();
       const video = { id: "urn:li:video:V", title: null, thumbnail: null, durationMs: null, aspectRatio: null };
 
-      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")], video })], { accessToken, author, version: "202601", signal });
+      await enrichLinkedinPosts([share(1, { images: [image("urn:li:image:A")], video })], { accessToken, version: "202601", signal });
 
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
       for (const [, init] of fetchMock.mock.calls) {
         expect(init?.headers).toEqual({ Authorization: "Bearer secret-token", "Linkedin-Version": "202601", "X-Restli-Protocol-Version": "2.0.0" });
         expect(init?.signal).toBe(signal);
@@ -317,29 +269,29 @@ describe("enrichLinkedinPosts", () => {
     });
 
     it("uses the current version of the API by default", async () => {
-      serve({ "/rest/socialMetadata": { results: {} }, "/rest/organizationalEntityShareStatistics": { elements: [] } });
+      serve({ "/rest/socialMetadata": { results: {} } });
 
-      await enrichLinkedinPosts([share(1)], { accessToken, author });
+      await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ "Linkedin-Version": LINKEDIN_VERSION });
     });
 
     it("asks nothing for no post", async () => {
-      expect(await enrichLinkedinPosts([], { accessToken, author })).toEqual([]);
+      expect(await enrichLinkedinPosts([], { accessToken })).toEqual([]);
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
   describe("result", () => {
     it("gives the posts in the same order, and leaves the ones it receives unchanged", async () => {
-      serve({ "/rest/socialMetadata": { results: { "urn:li:share:2": { commentSummary: { count: 1, topLevelCount: 1 } } } }, "/rest/organizationalEntityShareStatistics": { elements: [] } });
+      serve({ "/rest/socialMetadata": { results: { "urn:li:share:2": { commentSummary: { count: 1, topLevelCount: 1 } } } } });
       const posts = [share(3), share(2), share(1)];
 
-      const enriched = await enrichLinkedinPosts(posts, { accessToken, author });
+      const enriched = await enrichLinkedinPosts(posts, { accessToken });
 
       expect(enriched.map(post => post.id)).toEqual(["urn:li:share:3", "urn:li:share:2", "urn:li:share:1"]);
       expect(enriched[1].comments).not.toBeNull();
-      expect(posts.every(post => post.comments === null && post.statistics === null)).toBe(true);
+      expect(posts.every(post => post.comments === null)).toBe(true);
     });
   });
 
@@ -348,38 +300,37 @@ describe("enrichLinkedinPosts", () => {
     const allRoutes = {
       "/rest/images": { results: { "urn:li:image:A": { downloadUrl: "https://media.licdn.com/a.jpg" } } },
       "/rest/socialMetadata": { results: { "urn:li:share:1": { commentSummary: { count: 2, topLevelCount: 2 } } } },
-      "/rest/organizationalEntityShareStatistics": { elements: [{ share: "urn:li:share:1", totalShareStatistics: { impressionCount: 9 } }] },
     };
 
     it("warns with what was refused and why, and says the token probably lacks a right when it is a 403", async () => {
       serve({ ...allRoutes, "/rest/images": forbidden() });
       const onWarning = vi.fn();
 
-      await enrichLinkedinPosts([imagePost()], { accessToken, author, onWarning });
+      await enrichLinkedinPosts([imagePost()], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledOnce();
-      expect(onWarning).toHaveBeenCalledWith("Images : LinkedIn a répondu 403 : Accessing this resource is forbidden (le jeton n'a sans doute pas le droit de lire ces données)");
+      expect(onWarning).toHaveBeenCalledWith(
+        "Images : LinkedIn a répondu 403 : Accessing this resource is forbidden (le jeton n'a sans doute pas le droit de lire ces données)",
+      );
     });
 
     it("keeps everything else when one kind of data is refused", async () => {
       serve({ ...allRoutes, "/rest/images": forbidden() });
 
-      const [post] = await enrichLinkedinPosts([imagePost()], { accessToken, author, onWarning: vi.fn() });
+      const [post] = await enrichLinkedinPosts([imagePost()], { accessToken, onWarning: vi.fn() });
 
       expect(post.images[0].url).toBeNull();
       expect(post.comments).toEqual({ total: 2, topLevel: 2, state: null });
-      expect(post.statistics?.impressions).toBe(9);
     });
 
     it.each([
       { path: "/rest/images", label: "Images" },
       { path: "/rest/socialMetadata", label: "Réactions et commentaires" },
-      { path: "/rest/organizationalEntityShareStatistics", label: "Statistiques" },
     ])("names $label when its call is refused", async ({ path, label }) => {
       serve({ ...allRoutes, [path]: forbidden() });
       const onWarning = vi.fn();
 
-      await enrichLinkedinPosts([imagePost()], { accessToken, author, onWarning });
+      await enrichLinkedinPosts([imagePost()], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledOnce();
       expect(onWarning.mock.calls[0][0]).toMatch(new RegExp(`^${label} : `));
@@ -390,7 +341,7 @@ describe("enrichLinkedinPosts", () => {
       const onWarning = vi.fn();
       const video = { id: "urn:li:video:V", title: null, thumbnail: null, durationMs: null, aspectRatio: null };
 
-      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken, author, onWarning });
+      const [post] = await enrichLinkedinPosts([share(1, { video })], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledWith(expect.stringMatching(/^Vidéos : /));
       expect(post.video).toEqual(video);
@@ -400,7 +351,7 @@ describe("enrichLinkedinPosts", () => {
       serve({ ...allRoutes, "/rest/socialMetadata": new Response("Bad gateway", { status: 502 }) });
       const onWarning = vi.fn();
 
-      await enrichLinkedinPosts([share(1)], { accessToken, author, onWarning });
+      await enrichLinkedinPosts([share(1)], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledWith("Réactions et commentaires : LinkedIn a répondu 502 : Bad gateway");
     });
@@ -409,17 +360,16 @@ describe("enrichLinkedinPosts", () => {
       fetchMock.mockRejectedValue(new TypeError("fetch failed"));
       const onWarning = vi.fn();
 
-      await enrichLinkedinPosts([share(1)], { accessToken, author, onWarning });
+      await enrichLinkedinPosts([share(1)], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledWith("Réactions et commentaires : fetch failed");
-      expect(onWarning).toHaveBeenCalledWith("Statistiques : fetch failed");
     });
 
     it("warns even when the failure is not an Error", async () => {
       fetchMock.mockRejectedValue("timeout");
       const onWarning = vi.fn();
 
-      await enrichLinkedinPosts([share(1)], { accessToken, author, onWarning });
+      await enrichLinkedinPosts([share(1)], { accessToken, onWarning });
 
       expect(onWarning).toHaveBeenCalledWith("Réactions et commentaires : timeout");
     });
@@ -427,25 +377,30 @@ describe("enrichLinkedinPosts", () => {
     it("keeps quiet, and still gives the posts, when nobody listens to the warnings", async () => {
       fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
-      const posts = await enrichLinkedinPosts([share(1)], { accessToken, author });
+      const posts = await enrichLinkedinPosts([share(1)], { accessToken });
 
       expect(posts).toHaveLength(1);
-      expect(posts[0]).toMatchObject({ reactions: null, comments: null, statistics: null });
+      expect(posts[0]).toMatchObject({ reactions: null, comments: null });
     });
   });
 });
 
 describe("getAllLinkedinPosts with the enrichment", () => {
   const postsPath = "/rest/posts";
-  const rawPost = { id: "urn:li:share:1", author, commentary: "Bonjour", createdAt: 1_700_000_000_000, content: { media: { id: "urn:li:image:A", altText: "Un stand" } } };
+  const rawPost = {
+    id: "urn:li:share:1",
+    author,
+    commentary: "Bonjour",
+    createdAt: 1_700_000_000_000,
+    content: { media: { id: "urn:li:image:A", altText: "Un stand" } },
+  };
   const routes = {
     [postsPath]: { paging: { links: [] }, elements: [rawPost] },
     "/rest/images": { results: { "urn:li:image:A": { downloadUrl: "https://media.licdn.com/a.jpg" } } },
     "/rest/socialMetadata": { results: { "urn:li:share:1": { reactionSummaries: { LIKE: { reactionType: "LIKE", count: 4 } } } } },
-    "/rest/organizationalEntityShareStatistics": { elements: [] },
   };
 
-  it("gives the posts with their images, reactions and statistics, by default", async () => {
+  it("gives the posts with their images, reactions and comments, by default", async () => {
     serve(routes);
 
     const [post] = await getAllLinkedinPosts({ accessToken, author });
@@ -453,7 +408,6 @@ describe("getAllLinkedinPosts with the enrichment", () => {
     expect(post.text).toBe("Bonjour");
     expect(post.images[0]).toMatchObject({ url: "https://media.licdn.com/a.jpg", alt: "Un stand" });
     expect(post.reactions).toEqual({ total: 4, byType: { LIKE: 4 } });
-    expect(post.statistics).not.toBeNull();
   });
 
   it("asks only the posts when the enrichment is turned off", async () => {
@@ -462,7 +416,7 @@ describe("getAllLinkedinPosts with the enrichment", () => {
     const [post] = await getAllLinkedinPosts({ accessToken, author, enrich: false });
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(post).toMatchObject({ reactions: null, statistics: null });
+    expect(post).toMatchObject({ reactions: null, comments: null });
     expect(post.images[0].url).toBeNull();
   });
 

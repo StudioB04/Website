@@ -1,15 +1,14 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 
-const getAllLinkedinPosts = vi.hoisted(() => vi.fn());
+const getLinkedinPosts = vi.hoisted(() => vi.fn());
 const localizeLinkedinMedia = vi.hoisted(() => vi.fn());
 
-vi.mock("@/api", () => ({ getAllLinkedinPosts }));
+vi.mock("@/api", () => ({ getLinkedinPosts }));
 vi.mock("./linkedinMedia", () => ({ localizeLinkedinMedia }));
 
-const posts: LinkedinPost[] = [createLinkedinPost({ id: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/", text: "Bonjour", publishedAt: "2026-11-24T10:30:00.000Z" })];
+const data = createLinkedinData([createLinkedinPost({ id: "urn:li:share:1", commentary: "Bonjour" })]);
 
 // Les posts sont gardés d'un appel à l'autre dans le module : chaque test le charge à neuf.
 async function loadModule() {
@@ -18,7 +17,7 @@ async function loadModule() {
 }
 
 beforeEach(() => {
-  getAllLinkedinPosts.mockReset();
+  getLinkedinPosts.mockReset();
   localizeLinkedinMedia.mockReset();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubEnv("LINKEDIN_ACCESS_TOKEN", "secret-token");
@@ -33,29 +32,31 @@ afterEach(() => {
 
 describe("loadPageData", () => {
   it("gives the LinkedIn posts to the news page, read with the token and the author of the environment", async () => {
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     const { loadPageData } = await loadModule();
 
-    expect(await loadPageData("blog")).toEqual({ linkedinPosts: posts });
-    expect(getAllLinkedinPosts).toHaveBeenCalledWith(expect.objectContaining({ accessToken: "secret-token", author: "urn:li:organization:2414183", onWarning: expect.any(Function) }));
-    expect(getAllLinkedinPosts.mock.calls[0][0].signal).toBeInstanceOf(AbortSignal);
+    expect(await loadPageData("blog")).toEqual({ linkedinPosts: data });
+    expect(getLinkedinPosts).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: "secret-token", author: "urn:li:organization:2414183", onWarning: expect.any(Function) }),
+    );
+    expect(getLinkedinPosts.mock.calls[0][0].signal).toBeInstanceOf(AbortSignal);
   });
 
   it.each(["home", "legal", "print.global", null])("gives nothing to %s, and does not call LinkedIn", async pageId => {
     const { loadPageData } = await loadModule();
 
     expect(await loadPageData(pageId)).toEqual({});
-    expect(getAllLinkedinPosts).not.toHaveBeenCalled();
+    expect(getLinkedinPosts).not.toHaveBeenCalled();
   });
 
   it("reads the posts once for the French and the English pages", async () => {
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     const { loadPageData } = await loadModule();
 
     await Promise.all([loadPageData("blog"), loadPageData("blog")]);
     await loadPageData("blog");
 
-    expect(getAllLinkedinPosts).toHaveBeenCalledOnce();
+    expect(getLinkedinPosts).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -66,33 +67,33 @@ describe("loadPageData", () => {
     const { loadPageData } = await loadModule();
 
     expect(await loadPageData("blog")).toEqual({ linkedinPosts: null });
-    expect(getAllLinkedinPosts).not.toHaveBeenCalled();
+    expect(getLinkedinPosts).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("LINKEDIN_ACCESS_TOKEN ou LINKEDIN_AUTHOR manque"));
   });
 
   it("keeps the images at the addresses of LinkedIn when there is no site folder to copy them to (dev server, tests)", async () => {
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     const { loadPageData } = await loadModule();
 
-    expect(await loadPageData("blog")).toEqual({ linkedinPosts: posts });
+    expect(await loadPageData("blog")).toEqual({ linkedinPosts: data });
     expect(localizeLinkedinMedia).not.toHaveBeenCalled();
   });
 
-  it("copies the images into the site folder, and gives the posts that point to the copies", async () => {
+  it("copies the images into the site folder, and gives the data that points to the copies", async () => {
     vi.stubEnv("SITE_OUTPUT_DIR", "/projet/dist/client");
-    const localized = [{ ...posts[0], text: "Avec des images copiées" }];
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    const localized = { ...data, images: { results: { "urn:li:image:A": { downloadUrl: "/images/linkedin/image-A.jpg" } }, statuses: {}, errors: {} } };
+    getLinkedinPosts.mockResolvedValue(data);
     localizeLinkedinMedia.mockResolvedValue(localized);
     const { loadPageData } = await loadModule();
 
     expect(await loadPageData("blog")).toEqual({ linkedinPosts: localized });
-    expect(localizeLinkedinMedia).toHaveBeenCalledWith(posts, { siteDirectory: "/projet/dist/client", baseUrl: "/", onWarning: expect.any(Function) });
+    expect(localizeLinkedinMedia).toHaveBeenCalledWith(data, { siteDirectory: "/projet/dist/client", baseUrl: "/", onWarning: expect.any(Function) });
   });
 
   it("copies the images once for the French and the English pages", async () => {
     vi.stubEnv("SITE_OUTPUT_DIR", "/projet/dist/client");
-    getAllLinkedinPosts.mockResolvedValue(posts);
-    localizeLinkedinMedia.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
+    localizeLinkedinMedia.mockResolvedValue(data);
     const { loadPageData } = await loadModule();
 
     await Promise.all([loadPageData("blog"), loadPageData("blog")]);
@@ -100,32 +101,32 @@ describe("loadPageData", () => {
     expect(localizeLinkedinMedia).toHaveBeenCalledOnce();
   });
 
-  it("warns about what LinkedIn refuses to give besides the posts (images, reactions, statistics), and still gives the posts", async () => {
-    getAllLinkedinPosts.mockImplementation(async ({ onWarning }: { onWarning: (message: string) => void }) => {
+  it("warns about what LinkedIn refuses to give besides the posts (images, reactions, comments), and still gives the posts", async () => {
+    getLinkedinPosts.mockImplementation(async ({ onWarning }: { onWarning: (message: string) => void }) => {
       onWarning("Images : LinkedIn a répondu 403");
-      return posts;
+      return data;
     });
     const { loadPageData } = await loadModule();
 
-    expect(await loadPageData("blog")).toEqual({ linkedinPosts: posts });
+    expect(await loadPageData("blog")).toEqual({ linkedinPosts: data });
     expect(console.warn).toHaveBeenCalledWith("Actualités : Images : LinkedIn a répondu 403");
   });
 
   it("warns about the images that could not be copied into the site, and still gives the posts", async () => {
     vi.stubEnv("SITE_OUTPUT_DIR", "/projet/dist/client");
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     localizeLinkedinMedia.mockImplementation(async (received: unknown, { onWarning }: { onWarning: (message: string) => void }) => {
       onWarning("1 image(s) n'ont pas pu être copiées dans le site");
       return received;
     });
     const { loadPageData } = await loadModule();
 
-    expect(await loadPageData("blog")).toEqual({ linkedinPosts: posts });
+    expect(await loadPageData("blog")).toEqual({ linkedinPosts: data });
     expect(console.warn).toHaveBeenCalledWith("Actualités : 1 image(s) n'ont pas pu être copiées dans le site");
   });
 
   it("warns with the reason and gives no posts when LinkedIn refuses the request, so the build goes on", async () => {
-    getAllLinkedinPosts.mockRejectedValue(new Error("LinkedIn a répondu 401 : The token is expired"));
+    getLinkedinPosts.mockRejectedValue(new Error("LinkedIn a répondu 401 : The token is expired"));
     const { loadPageData } = await loadModule();
 
     expect(await loadPageData("blog")).toEqual({ linkedinPosts: null });
@@ -133,7 +134,7 @@ describe("loadPageData", () => {
   });
 
   it("warns even when the failure is not an Error", async () => {
-    getAllLinkedinPosts.mockRejectedValue("timeout");
+    getLinkedinPosts.mockRejectedValue("timeout");
     const { loadPageData } = await loadModule();
 
     expect(await loadPageData("blog")).toEqual({ linkedinPosts: null });
@@ -143,26 +144,26 @@ describe("loadPageData", () => {
 
 describe("getStaticData", () => {
   it("publishes the posts as a JSON file for the navigation inside the site", async () => {
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     const { getStaticData } = await loadModule();
 
-    expect(await getStaticData()).toEqual({ "data/linkedin-posts.json": posts });
+    expect(await getStaticData()).toEqual({ "data/linkedin-posts.json": data });
   });
 
-  it("publishes an empty list when the posts could not be read, so that the navigation does not look for a missing file", async () => {
+  it("publishes null when the posts could not be read, so that the navigation does not look for a missing file", async () => {
     vi.stubEnv("LINKEDIN_ACCESS_TOKEN", "");
     const { getStaticData } = await loadModule();
 
-    expect(await getStaticData()).toEqual({ "data/linkedin-posts.json": [] });
+    expect(await getStaticData()).toEqual({ "data/linkedin-posts.json": null });
   });
 
   it("reuses the posts already read for the pages", async () => {
-    getAllLinkedinPosts.mockResolvedValue(posts);
+    getLinkedinPosts.mockResolvedValue(data);
     const { getStaticData, loadPageData } = await loadModule();
 
     await loadPageData("blog");
     await getStaticData();
 
-    expect(getAllLinkedinPosts).toHaveBeenCalledOnce();
+    expect(getLinkedinPosts).toHaveBeenCalledOnce();
   });
 });

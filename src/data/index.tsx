@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
-import type { LinkedinPost } from "@/api";
+import type { LinkedinData } from "@/api";
 
 /** Les données lues pendant le build, avec lesquelles une page est pré-rendue puis hydratée. */
 export interface PageData {
   /** Les posts LinkedIn : `null` quand le build n'a pas pu les lire, absent quand la page d'arrivée n'est pas Actualités. */
-  linkedinPosts?: LinkedinPost[] | null;
+  linkedinPosts?: LinkedinData | null;
 }
 
 export const PAGE_DATA_ID = "page-data";

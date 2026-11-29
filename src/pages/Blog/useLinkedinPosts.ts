@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import type { LinkedinPost } from "@/api";
+import type { LinkedinData, LinkedinPost } from "@/api";
 import { BASE_URL } from "@/config";
 import { usePageData } from "@/data";
 
-export type LinkedinPostsState = { status: "loading" } | { status: "ready"; posts: LinkedinPost[] } | { status: "unavailable" };
+/** `posts` sont les posts de LinkedIn tels quels (`elements`) ; `images`, `videos` et `socialMetadata` sont ses autres réponses, indexées par URN. */
+export type LinkedinPostsState = { status: "loading" } | ({ status: "ready"; posts: LinkedinPost[] } & Omit<LinkedinData, "posts">) | { status: "unavailable" };
 
 // Les posts déjà chargés par la navigation interne : revenir sur la page ne les redemande pas.
-let loaded: LinkedinPost[] | undefined;
+let loaded: LinkedinData | undefined;
+
+const ready = ({ posts, ...rest }: LinkedinData): LinkedinPostsState => ({ status: "ready", posts: posts.elements, ...rest });
 
 /**
  * Les posts LinkedIn de la page Actualités.
@@ -15,7 +18,7 @@ let loaded: LinkedinPost[] | undefined;
  */
 export function useLinkedinPosts(): LinkedinPostsState {
   const { linkedinPosts } = usePageData();
-  const [fetched, setFetched] = useState<LinkedinPostsState>(loaded ? { status: "ready", posts: loaded } : { status: "loading" });
+  const [fetched, setFetched] = useState<LinkedinPostsState>(loaded ? ready(loaded) : { status: "loading" });
   const needsFetch = linkedinPosts === undefined && fetched.status === "loading";
 
   useEffect(() => {
@@ -24,10 +27,10 @@ export function useLinkedinPosts(): LinkedinPostsState {
     const controller = new AbortController();
 
     fetch(`${BASE_URL}data/linkedin-posts.json`, { signal: controller.signal })
-      .then(response => (response.ok ? (response.json() as Promise<LinkedinPost[]>) : Promise.reject(new Error(String(response.status)))))
-      .then(posts => {
-        loaded = posts;
-        setFetched({ status: "ready", posts });
+      .then(response => (response.ok ? (response.json() as Promise<LinkedinData | null>) : Promise.reject(new Error(String(response.status)))))
+      .then(data => {
+        loaded = data ?? undefined;
+        setFetched(data ? ready(data) : { status: "unavailable" });
       })
       .catch(() => {
         if (!controller.signal.aborted) setFetched({ status: "unavailable" });
@@ -37,7 +40,7 @@ export function useLinkedinPosts(): LinkedinPostsState {
   }, [needsFetch]);
 
   if (linkedinPosts === null) return { status: "unavailable" };
-  if (linkedinPosts) return { status: "ready", posts: linkedinPosts };
+  if (linkedinPosts) return ready(linkedinPosts);
 
   return fetched;
 }

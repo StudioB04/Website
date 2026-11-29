@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LinkedinPost } from "@/api";
-import { createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import { PageDataProvider, type PageData } from "@/data";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
@@ -13,13 +12,16 @@ vi.mock("@/components", async () => {
   return { LinkedinPost: ({ data }: { data: { id: string } }) => createElement("span", null, data.id) };
 });
 
-function makePosts(count: number): LinkedinPost[] {
-  return Array.from({ length: count }, (_, index) => createLinkedinPost({
-    id: `post-${index + 1}`,
-    url: `https://www.linkedin.com/feed/update/urn:li:share:${index + 1}/`,
-    text: `Post ${index + 1}`,
-    publishedAt: new Date(Date.UTC(2026, 10, 24 - index, 10, 30)).toISOString(),
-  }));
+function makePosts(count: number) {
+  return createLinkedinData(
+    Array.from({ length: count }, (_, index) =>
+      createLinkedinPost({
+        id: `post-${index + 1}`,
+        commentary: `Post ${index + 1}`,
+        createdAt: Date.UTC(2026, 10, 24 - index, 10, 30),
+      }),
+    ),
+  );
 }
 
 function renderBlog(data: PageData, locale: Locale = "fr") {
@@ -188,7 +190,7 @@ describe("Blog page pagination", () => {
   });
 
   it("shows no navigation without posts", () => {
-    renderBlog({ linkedinPosts: [] });
+    renderBlog({ linkedinPosts: createLinkedinData([]) });
 
     expect(screen.queryByRole("navigation", { name: messages.label })).toBeNull();
   });

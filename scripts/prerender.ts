@@ -21,10 +21,7 @@ const root = resolve(import.meta.dirname, "..");
 const clientDir = join(root, "dist", "client");
 const serverEntry = join(root, "dist", "server", "server.js");
 
-/**
- * Le dossier du site publié, que le code serveur lit pour copier les images des posts LinkedIn dans le site (leurs adresses LinkedIn
- * expirent). À définir avant le premier `render()`.
- */
+/** Le dossier du site, où le code serveur copie les images des posts LinkedIn. À définir avant le premier `render()`. */
 process.env.SITE_OUTPUT_DIR = clientDir;
 
 const { render, getAllRoutes, getStaticData, NOINDEX, SITE_URL } = (await import(pathToFileURL(serverEntry).href)) as ServerEntry;
