@@ -1,0 +1,107 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./index";
+
+const post = createLinkedinPost({ id: "urn:li:share:1", commentary: "Bonjour" });
+const linkedin = createLinkedinData([post]);
+
+function pageWith(html: string) {
+  const doc = document.implementation.createHTMLDocument();
+  doc.body.innerHTML = html;
+  return doc;
+}
+
+describe("page data", () => {
+  describe("renderPageData", () => {
+    it("writes nothing when the page has no data", () => {
+      expect(renderPageData({})).toBe("");
+    });
+
+    it("writes the data in a JSON script tag", () => {
+      expect(renderPageData({ linkedinPosts: linkedin })).toBe(
+        `<script type="application/json" id="${PAGE_DATA_ID}">${JSON.stringify({ linkedinPosts: linkedin })}</script>`,
+      );
+    });
+
+    it("keeps a null value, which says that the posts could not be read", () => {
+      expect(renderPageData({ linkedinPosts: null })).toContain('{"linkedinPosts":null}');
+    });
+
+    it("cannot be closed or broken by the text of a post", () => {
+      const text = `</script><script>alert(1)</script> <!-- \u2028 \u2029 $& $' "quotes"`;
+
+      const html = renderPageData({ linkedinPosts: createLinkedinData([{ ...post, commentary: text }]) });
+      const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</script>"));
+
+      expect(body).not.toContain("<");
+      expect(body).not.toMatch(/[\u2028\u2029]/);
+      expect(JSON.parse(body).linkedinPosts.posts.elements[0].commentary).toBe(text);
+    });
+  });
+
+  describe("readPageData", () => {
+    it("reads what renderPageData wrote, whatever the text of the posts", () => {
+      const data = { linkedinPosts: createLinkedinData([{ ...post, commentary: `</script> \u2028 $& "x"` }]) };
+
+      expect(readPageData(pageWith(renderPageData(data)))).toEqual(data);
+    });
+
+    it("reads the document of the page by default", () => {
+      document.body.innerHTML = renderPageData({ linkedinPosts: linkedin });
+
+      expect(readPageData()).toEqual({ linkedinPosts: linkedin });
+
+      document.body.innerHTML = "";
+    });
+
+    it("gives no data without the script tag", () => {
+      expect(readPageData(pageWith(`<div id="root"></div>`))).toEqual({});
+    });
+
+    it("gives no data when the script tag is empty or not JSON", () => {
+      expect(readPageData(pageWith(`<script type="application/json" id="${PAGE_DATA_ID}"></script>`))).toEqual({});
+      expect(readPageData(pageWith(`<script type="application/json" id="${PAGE_DATA_ID}">{oops</script>`))).toEqual({});
+    });
+  });
+
+  describe("PageDataProvider", () => {
+    function Posts() {
+      const { linkedinPosts } = usePageData();
+      return <p>{linkedinPosts === undefined ? "no data" : (linkedinPosts?.posts.elements.length ?? "unavailable")}</p>;
+    }
+
+    it("gives the data of the page to the components", () => {
+      render(
+        <PageDataProvider data={{ linkedinPosts: createLinkedinData([post, post]) }}>
+          <Posts />
+        </PageDataProvider>,
+      );
+
+      expect(screen.getByText("2")).toBeDefined();
+    });
+
+    it("tells the components that the posts are unavailable", () => {
+      render(
+        <PageDataProvider data={{ linkedinPosts: null }}>
+          <Posts />
+        </PageDataProvider>,
+      );
+
+      expect(screen.getByText("unavailable")).toBeDefined();
+    });
+
+    it("has no data without a provider, or without the data prop", () => {
+      const { unmount } = render(<Posts />);
+      expect(screen.getByText("no data")).toBeDefined();
+      unmount();
+
+      render(
+        <PageDataProvider>
+          <Posts />
+        </PageDataProvider>,
+      );
+      expect(screen.getByText("no data")).toBeDefined();
+    });
+  });
+});

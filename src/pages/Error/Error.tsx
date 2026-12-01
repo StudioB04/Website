@@ -2,11 +2,7 @@ import { useI18n } from "@/i18n";
 import { getPath } from "@/router";
 import { Button, Markdown } from "@studio_b04/ds/uikit";
 
-const textKeys = { 404: "notFound", 500: "serverError" } as const;
-
-export type ErrorStatus = keyof typeof textKeys;
-
-export default function ErrorPage({ status = 404 }: { status?: ErrorStatus }) {
+export default function ErrorPage({ status = 404 }: { status: number }) {
   const { locale, t } = useI18n();
 
   return (

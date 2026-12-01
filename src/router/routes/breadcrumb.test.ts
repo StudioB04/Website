@@ -18,14 +18,13 @@ const messages: Record<string, Record<string, string>> = {
     "pages.print.global.heading": "Impression globale",
     "pages.docs.link": "Documentation",
     "pages.docs.guide.link": "Guide",
-    "pages.news.title": "Actualités – StudioB04",
+    "pages.news.title": "Actualités",
   },
   en: {
     "pages.print.slug": "print",
     "pages.print.link": "Print",
     "pages.print.global.heading": "Global print",
     "pages.docs.guide.link": "Guide",
-    "pages.news.title": "News",
   },
 };
 
@@ -39,14 +38,10 @@ describe("getPageLabel", () => {
     expect(getPageLabel("print.global", "fr")).toBe("Impression globale");
   });
 
-  it("falls back to the menu label, then to the title without the site name", () => {
+  it("falls back to the menu label, then to the title", () => {
     expect(getPageLabel("web", "fr")).toBe("Numérique");
     expect(getPageLabel("web", "en")).toBe("Digital");
     expect(getPageLabel("news", "fr")).toBe("Actualités");
-  });
-
-  it("keeps a title that does not end with the site name", () => {
-    expect(getPageLabel("news", "en")).toBe("News");
   });
 
   it("has no label for a page without any text", () => {

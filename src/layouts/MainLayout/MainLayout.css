@@ -132,7 +132,7 @@
 
     content: "";
     display: block;
-    position: sticky;
+    position: absolute;
     inset-block-start: 0;
     flex: none;
     inline-size: calc(100% + 2 * var(--main-layout-horizontal-padding));

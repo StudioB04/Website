@@ -1,6 +1,6 @@
 import { NOINDEX, SITE_URL } from "@/config";
 import { defaultLocale, locales, translate } from "@/i18n";
-import type { Locale } from "@/i18n";
+import type { Locale, TranslationParams } from "@/i18n";
 import { getAlternates, getPath } from "@/router";
 
 const ogLocales: Record<Locale, string> = { fr: "fr_FR", en: "en_GB" };
@@ -10,23 +10,34 @@ export function escapeHtml(value: string): string {
 }
 
 export interface PageMeta {
+  /** Titre de l'onglet : le `pageTitle` de la page dans les JSON, suivi du nom du site (`Mentions légales | StudioB04`). */
   title: string;
   description: string;
 }
 
-export function getPageMeta(pageId: string | "notFound", locale: Locale): PageMeta {
-  return { title: translate(locale, `pages.${pageId}.title`), description: translate(locale, `pages.${pageId}.description`) };
+const NOT_FOUND_STATUS = 404;
+
+// Une adresse sans page (`pageId` à `null`) prend le bloc `pages.error`, avec le statut 404 pour son `{{status}}`.
+// Le nom du site s'ajoute ici, une seule fois, pour le `<title>` pré-rendu comme pour `document.title` (la navigation côté navigateur).
+export function getPageMeta(pageId: string | null, locale: Locale): PageMeta {
+  const block = `pages.${pageId ?? "error"}`;
+  const params: TranslationParams = pageId === null ? { status: NOT_FOUND_STATUS } : {};
+
+  return {
+    title: `${translate(locale, `${block}.pageTitle`, params)} | ${translate(locale, "site.name")}`,
+    description: translate(locale, `${block}.description`, params),
+  };
 }
 
-export function renderHead(pageId: string | "notFound", locale: Locale): string {
+export function renderHead(pageId: string | null, locale: Locale): string {
   const { title, description } = getPageMeta(pageId, locale);
   const tags = [`<title>${escapeHtml(title)}</title>`, `<meta name="description" content="${escapeHtml(description)}" />`];
 
-  if (pageId === "notFound" || NOINDEX) {
+  if (pageId === null || NOINDEX) {
     tags.push(`<meta name="robots" content="noindex" />`);
   }
 
-  if (pageId === "notFound") {
+  if (pageId === null) {
     return tags.join("\n    ");
   }
 

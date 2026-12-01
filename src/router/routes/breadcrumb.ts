@@ -15,8 +15,8 @@ export interface BreadcrumbTrail {
 }
 
 /**
- * Libellé d'une page dans le fil d'Ariane : son `heading` (celui du `h1`), sinon son `link` (celui du menu), sinon son `title` sans le
- * suffixe du site (`Mentions légales – StudioB04` → `Mentions légales`). `undefined` si la page n'a aucun de ces textes.
+ * Libellé d'une page dans le fil d'Ariane : son `heading` (celui du `h1`), sinon son `link` (celui du menu), sinon son `title` (sans le nom
+ * du site, qui n'est ajouté que dans le `<head>`). `undefined` si la page n'a aucun de ces textes.
  */
 export function getPageLabel(pageId: string, locale: Locale): string | undefined {
   const heading = findMessage(locale, `pages.${pageId}.heading`);
@@ -25,9 +25,7 @@ export function getPageLabel(pageId: string, locale: Locale): string | undefined
   const link = findMessage(locale, `pages.${pageId}.link`);
   if (link !== undefined) return link;
 
-  const title = findMessage(locale, `pages.${pageId}.title`);
-  const suffix = ` – ${translate(locale, "site.name")}`;
-  return title?.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
+  return findMessage(locale, `pages.${pageId}.title`);
 }
 
 /**

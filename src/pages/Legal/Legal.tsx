@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components";
 import { useI18n } from "@/i18n";
 import { Icon, Markdown, Link } from "@studio_b04/ds/uikit";
 import { formatDate } from "@studio_b04/ds/utils";
@@ -8,9 +9,7 @@ export default function Legal() {
   return (
     <div className="grid gap-x-8xl gap-y-3xl desktop:grid-cols-[3fr_1fr]">
       <div className="flex flex-col gap-3xl max-w-2xl">
-        <h1 tabIndex={-1} className="text-title-lg font-bold">
-          {t("pages.legal.heading")}
-        </h1>
+        <PageTitle title={t("pages.legal.heading")} />
 
         <Markdown>{t("pages.legal.date", { date: formatDate("2026-11-24", locale) })}</Markdown>
 

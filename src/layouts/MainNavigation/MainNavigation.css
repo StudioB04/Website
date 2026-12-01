@@ -33,7 +33,7 @@
     gap: var(--main-navigation-gap);
     font-size: var(--ds-font-size-text-md);
 
-    @media screen and (width > 75rem) {
+    @media screen and (width > 80rem) {
       --main-navigation-gap: var(--ds-spacing-xl);
 
       font-size: var(--ds-font-size-text-lg);

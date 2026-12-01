@@ -2,7 +2,9 @@ import { act, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
 import App from "@/App";
+import { renderPageData, type PageData } from "@/data";
 import { dictionaries } from "@/i18n";
 
 type ReactDomClient = typeof import("react-dom/client");
@@ -32,10 +34,10 @@ vi.mock("react-dom/client", async importOriginal => {
 });
 
 // Le HTML que le pré-rendu écrit dans #root : même arbre que `render()` de entry/server.tsx.
-function prerendered(url: string, basename = "/") {
+function prerendered(url: string, basename = "/", pageData?: PageData) {
   return renderToString(
     <StaticRouter basename={basename} location={`${basename}${url.slice(1)}`}>
-      <App />
+      <App pageData={pageData} />
     </StaticRouter>,
   );
 }
@@ -106,6 +108,48 @@ describe("entry/client", () => {
     expect(hydrateRoot).toHaveBeenCalledOnce();
     expect(spy.recoverableErrors).toEqual([]);
     expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.legal.heading);
+  });
+
+  describe("with the data of the page", () => {
+    const linkedinPosts = createLinkedinData([
+      createLinkedinPost({ id: "urn:li:share:1", commentary: "Nouveau stand\npour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
+      createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+    ]);
+
+    function openPageWithData(path: string, pageData: PageData) {
+      const container = openPage(path, prerendered(path, "/", pageData));
+      document.body.insertAdjacentHTML("beforeend", renderPageData(pageData));
+      return container;
+    }
+
+    it("hydrates the news page with the posts of its data script, without mismatch", async () => {
+      const container = openPageWithData("/actualites/", { linkedinPosts });
+      const article = container.querySelector("article");
+
+      const { hydrateRoot } = await runClient();
+
+      expect(hydrateRoot).toHaveBeenCalledOnce();
+      expect(spy.recoverableErrors).toEqual([]);
+      expect(container.querySelectorAll("article")).toHaveLength(2);
+      expect(container.querySelector("article")).toBe(article);
+    });
+
+    it("hydrates the news page without mismatch when the build could not read the posts", async () => {
+      const container = openPageWithData("/actualites/", { linkedinPosts: null });
+
+      await runClient();
+
+      expect(spy.recoverableErrors).toEqual([]);
+      expect(container.textContent).toContain(dictionaries.fr.pages.blog.empty);
+    });
+
+    it("hydrates the other pages, which have no data script, without mismatch", async () => {
+      openPage("/mentions-legales/", prerendered("/mentions-legales/"));
+
+      await runClient();
+
+      expect(spy.recoverableErrors).toEqual([]);
+    });
   });
 
   describe("under a base path (GitHub Pages)", () => {

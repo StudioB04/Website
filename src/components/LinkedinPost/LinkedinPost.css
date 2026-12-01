@@ -1,0 +1,11 @@
+.linkedin-post {
+  border-radius: var(--ds-radius-lg);
+  border: var(--ds-border-primary-1px);
+  background-color: var(--ds-bg-primary);
+  color: var(--ds-text-primary);
+
+  .linkedin-post__image {
+    inline-size: full;
+    aspect-ratio: 1 / 1;
+  }
+}

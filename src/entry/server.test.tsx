@@ -10,7 +10,7 @@ describe("entry-server", () => {
     expect(locale).toBe("en");
     expect(html).toContain("<h1");
     expect(html).toContain(dictionaries.en.pages.legal.heading);
-    expect(head).toContain("<title>Legal notice – StudioB04</title>");
+    expect(head).toContain("<title>Legal notice | StudioB04</title>");
   });
 
   it("prerenders the not found page for unknown URLs", async () => {

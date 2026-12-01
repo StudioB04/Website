@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { describe, expect, it } from "vitest";
 import App from "./App";
-import { dictionaries, translate, type MessageKey } from "./i18n";
+import { dictionaries, translate } from "./i18n";
+import { getPageMeta } from "@/head";
 import { getAllRoutes } from "@/router";
 
 function renderAt(path: string, extra?: ReactNode) {
@@ -26,7 +27,7 @@ describe("App", () => {
     renderAt(path);
 
     expect(screen.getByRole("main")).toBeDefined();
-    expect(document.title).toBe(translate(locale, `pages.${pageId}.title` as MessageKey));
+    expect(document.title).toBe(getPageMeta(pageId, locale).title);
     expect(document.documentElement.lang).toBe(locale);
   });
 
@@ -41,7 +42,7 @@ describe("App", () => {
   it("serves the French home page at the root, without redirect", () => {
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1 })).toBeDefined();
-    expect(document.title).toBe(dictionaries.fr.pages.home.title);
+    expect(document.title).toBe(`${dictionaries.fr.pages.home.pageTitle} | StudioB04`);
     expect(document.documentElement.lang).toBe("fr");
   });
 
@@ -57,6 +58,14 @@ describe("App", () => {
     expect(document.documentElement.lang).toBe("en");
   });
 
+  it("titles an unknown address like the error page, with the 404 status, in the language of the URL", () => {
+    renderAt("/does-not-exist/");
+    expect(document.title).toBe("Erreur 404 | StudioB04");
+
+    renderAt("/en/does-not-exist/");
+    expect(document.title).toBe("Error 404 | StudioB04");
+  });
+
   it("keeps the same layout when navigating and when switching language", () => {
     renderAt(
       "/",
@@ -68,11 +77,11 @@ describe("App", () => {
     const header = screen.getByRole("banner");
 
     fireEvent.click(screen.getByRole("button", { name: "to legal" }));
-    expect(document.title).toBe(dictionaries.fr.pages.legal.title);
+    expect(document.title).toBe(`${dictionaries.fr.pages.legal.pageTitle} | StudioB04`);
     expect(screen.getByRole("banner")).toBe(header);
 
     fireEvent.click(screen.getByRole("button", { name: "to english" }));
-    expect(document.title).toBe(dictionaries.en.pages.legal.title);
+    expect(document.title).toBe(`${dictionaries.en.pages.legal.pageTitle} | StudioB04`);
     expect(document.documentElement.lang).toBe("en");
     expect(screen.getByRole("banner")).toBe(header);
   });

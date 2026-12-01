@@ -11,7 +11,7 @@ function useDocumentUpdate(pathname: string, locale: Locale, pageId: string | nu
   const lastPathname = useRef(pathname);
 
   useEffect(() => {
-    const { title, description } = getPageMeta(pageId ?? "notFound", locale);
+    const { title, description } = getPageMeta(pageId, locale);
     document.documentElement.lang = locale;
     document.title = title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);

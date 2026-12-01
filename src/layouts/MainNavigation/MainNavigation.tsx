@@ -16,7 +16,7 @@ function MainNavigationInner({ variant = "mobile", onChange }: { variant?: "desk
   return (
     <nav className={clsx("main-navigation__inner", `main-navigation__inner--${variant}`)} role="navigation" aria-label={t("common.main-menu.title")}>
       <ul className="main-navigation__inner__list">
-        {["web", "print", "enseignes", "salons"].map(page => (
+        {["web", "print", "enseignes", "salons", "blog"].map(page => (
           <li key={page} className="main-navigation__inner__list__item">
             <Link
               to={getPath(page, locale)}
@@ -45,12 +45,12 @@ function MainNavigationInner({ variant = "mobile", onChange }: { variant?: "desk
 
 export default function MainNavigation() {
   const dialogRef = useRef<ComponentRef<typeof Dialog>>(null);
-  const { isMd } = useWindowSize();
+  const { isLg } = useWindowSize();
   const { t } = useI18n();
 
   return (
     <div className="main-navigation">
-      {isMd ? (
+      {isLg ? (
         <MainNavigationInner variant="desktop" />
       ) : (
         <>
