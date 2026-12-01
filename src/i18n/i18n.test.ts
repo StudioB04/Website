@@ -118,8 +118,8 @@ describe("translate", () => {
 
 describe("findMessage", () => {
   it("reads any text by its dotted path, in the given locale", () => {
-    expect(findMessage("fr", "pages.legal.slug")).toBe(dictionaries.fr.pages.legal.slug);
-    expect(findMessage("en", "pages.legal.slug")).toBe(dictionaries.en.pages.legal.slug);
+    expect(findMessage("fr", "pages.legal.link")).toBe(dictionaries.fr.pages.legal.link);
+    expect(findMessage("en", "pages.legal.link")).toBe(dictionaries.en.pages.legal.link);
   });
 
   it("returns an empty text as is", () => {
@@ -131,7 +131,7 @@ describe("findMessage", () => {
   it("returns undefined, not the key, when there is no text", () => {
     (sample as Record<string, unknown>).list = [{ title: "a", text: "b" }];
 
-    expect(findMessage("fr", "pages.nope.slug")).toBeUndefined();
+    expect(findMessage("fr", "pages.nope.link")).toBeUndefined();
     expect(findMessage("fr", "pages")).toBeUndefined();
     expect(findMessage("fr", "pages.home.list")).toBeUndefined();
   });

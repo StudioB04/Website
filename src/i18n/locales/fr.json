@@ -62,7 +62,6 @@
       "description": "StudioB04 conçoit vos supports numériques, imprimés, enseignes, signalétique et stands de salon."
     },
     "legal": {
-      "slug": "mentions-legales",
       "link": "Mentions légales",
       "pageTitle": "Mentions légales",
       "title": "Mentions légales",
@@ -87,35 +86,30 @@
       }
     },
     "web": {
-      "slug": "numerique",
       "pageTitle": "Numérique",
       "link": "Numérique",
       "title": "Web",
       "description": "Projets web du studio StudioB04."
     },
     "print": {
-      "slug": "impression",
       "link": "Impression",
       "pageTitle": "Impression",
       "title": "Print",
       "description": "Projets imprimés du studio StudioB04."
     },
     "enseignes": {
-      "slug": "enseignes",
       "link": "Enseignes & Signalétique",
       "pageTitle": "Enseignes",
       "title": "Enseignes",
       "description": "Projets d'enseignes du studio StudioB04."
     },
     "salons": {
-      "slug": "salons",
       "link": "Salons & PLV",
       "pageTitle": "Salons",
       "title": "Salons",
       "description": "Projets de stands de salon du studio StudioB04."
     },
     "blog": {
-      "slug": "actualites",
       "link": "Actualités",
       "pageTitle": "Actualités",
       "title": "Actualités",
@@ -128,7 +122,8 @@
         "next": "Suivant",
         "page": "Page {{page}} sur {{pages}}",
         "range": "Posts {{first}} à {{last}} sur {{total}}",
-        "single": "Post {{first}} sur {{total}}"
+        "single": "Post {{first}} sur {{total}}",
+        "error": "Les posts suivants n'ont pas pu être chargés. Réessayez dans un instant."
       },
       "read": "Lire sur LinkedIn",
       "read-label": "Lire sur LinkedIn : post du {{date}}"

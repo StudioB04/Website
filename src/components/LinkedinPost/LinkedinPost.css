@@ -1,11 +1,23 @@
 .linkedin-post {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: var(--ds-radius-lg);
   border: var(--ds-border-primary-1px);
   background-color: var(--ds-bg-primary);
   color: var(--ds-text-primary);
 
   .linkedin-post__image {
-    inline-size: full;
+    inline-size: 100%;
     aspect-ratio: 1 / 1;
+    object-fit: cover;
+  }
+
+  .linkedin-post__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--ds-spacing-lg);
+    padding: var(--ds-spacing-xl);
   }
 }

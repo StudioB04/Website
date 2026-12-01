@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LINKEDIN_BATCH_SIZE, LINKEDIN_DEFAULT_COUNT, LINKEDIN_VERSION, LinkedinApiError, getLinkedinPosts } from "./Linlkedin";
+import { LINKEDIN_BATCH_SIZE, LINKEDIN_DEFAULT_COUNT, LINKEDIN_VERSION, LinkedinApiError, getLinkedinPosts } from "./Linkedin";
 import { createLinkedinPost } from "./linkedinPost.fixture";
 
 const author = "urn:li:organization:2414183";

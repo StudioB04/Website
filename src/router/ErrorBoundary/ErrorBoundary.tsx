@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
-import { ErrorPage } from "@/pages";
+import { ErrorPage } from "@/components";
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

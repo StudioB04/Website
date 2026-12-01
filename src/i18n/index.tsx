@@ -34,7 +34,7 @@ function findText(messages: Messages, key: string): string | undefined {
 
 /**
  * Le texte d'une clé non typée, ou `undefined` s'il n'existe pas (contrairement à `translate`, qui renvoie la clé).
- * Pour les clés construites à l'exécution, comme le `slug` d'une page (`pages.print.global.slug`).
+ * Pour les clés construites à l'exécution, comme le libellé d'une page (`pages.print.global.link`).
  */
 export function findMessage(locale: Locale, key: string): string | undefined {
   return findText(dictionaries[locale], key);

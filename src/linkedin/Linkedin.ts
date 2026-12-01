@@ -2,7 +2,7 @@
  * @fileoverview À n'appeler que depuis Node (build, script de pré-rendu, fonction serverless) : le jeton est un secret, et api.linkedin.com
  * refuse les appels depuis un navigateur (CORS). Il est un paramètre, jamais lu ici, pour ne rien embarquer dans le bundle.
  *
- * Les réponses de LinkedIn sont rendues telles quelles, sans conversion (types dans `Linlkedin.type.ts`).
+ * Les réponses de LinkedIn sont rendues telles quelles, sans conversion (types dans `Linkedin.type.ts`).
  */
 
 import type {
@@ -13,14 +13,15 @@ import type {
   LinkedinPostsResponse,
   LinkedinRequestOptions,
   LinkedinSocialMetadata,
-} from "./Linlkedin.type";
+} from "./Linkedin.type";
 
 const LINKEDIN_API_URL = "https://api.linkedin.com";
 
 /** `AAAAMM` : LinkedIn retire les versions les plus anciennes, environ un an après leur sortie. */
 export const LINKEDIN_VERSION = "202610";
 
-export const LINKEDIN_DEFAULT_COUNT = 50;
+/** Posts par page de la page Actualités : le serveur n'en lit pas davantage à la fois (une page, un appel à LinkedIn). */
+export const LINKEDIN_DEFAULT_COUNT = 10;
 export const LINKEDIN_BATCH_SIZE = 20;
 
 export class LinkedinApiError extends Error {

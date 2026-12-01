@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export const themes = ["light", "dark", "system"] as const;
 export type Theme = (typeof themes)[number];
-export const defaultTheme: Theme = "system";
+const defaultTheme: Theme = "system";
 
 /** Clé de `localStorage`. Le script de `index.html`, qui pose le thème avant le premier affichage, utilise la même. */
 export const THEME_STORAGE_KEY = "studiob04-theme";

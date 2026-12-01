@@ -1,0 +1,11 @@
+# Par défaut, tout déploiement est une préprod : le site se donne l'adresse du déploiement et demande aux moteurs de ne pas l'indexer.
+# Au basculement de www.studiob04.fr sur Netlify, ajouter un contexte production avec `command = "npm run build"` (sans ces variables).
+[build]
+  command = "VITE_SITE_URL=$DEPLOY_PRIME_URL VITE_NOINDEX=true npm run build"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[functions]
+  directory = "netlify/functions"

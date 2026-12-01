@@ -4,15 +4,21 @@ import { getBreadcrumbTrail, getPageLabel } from "./breadcrumb";
 
 // Pages simulées : l'accueil, deux pages réelles des JSON (`legal`, `web`), un dossier de pages imbriquées (`print` et `print.global`),
 // une page sans libellé (`tradeShows`) et une page dont le dossier mère n'a pas de page à lui seul (`docs.guide`).
-vi.mock("./pageModules", () => {
-  const page = (id: string) => ({ id, file: `/src/pages/${id}.tsx`, segments: id.split("."), Component: () => null });
+vi.mock("./pageModules", async () => {
+  const { toKebabCase } = await import("./pageFiles");
+  const page = (id: string) => ({
+    id,
+    file: `/src/pages/${id}.tsx`,
+    segments: id.split("."),
+    slug: id === "home" ? "" : id.split(".").map(toKebabCase).join("/"),
+    Component: () => null,
+  });
   return { getPageModules: () => ["home", "legal", "web", "docs.guide", "print", "print.global", "tradeShows", "news"].map(page) };
 });
 
-// Textes ajoutés à ceux des JSON : adresses des dossiers, libellés des pages imbriquées, `title` seul pour `news`.
+// Textes ajoutés à ceux des JSON : libellés des pages imbriquées, `title` seul pour `news`.
 const messages: Record<string, Record<string, string>> = {
   fr: {
-    "pages.print.slug": "imprimerie",
     "pages.print.link": "Impression",
     "pages.print.global.link": "Global",
     "pages.print.global.heading": "Impression globale",
@@ -21,7 +27,6 @@ const messages: Record<string, Record<string, string>> = {
     "pages.news.title": "Actualités",
   },
   en: {
-    "pages.print.slug": "print",
     "pages.print.link": "Print",
     "pages.print.global.heading": "Global print",
     "pages.docs.guide.link": "Guide",
@@ -66,11 +71,11 @@ describe("getBreadcrumbTrail", () => {
     expect(getBreadcrumbTrail("legal", "en")).toEqual({ items: [{ label: "Home", to: "/en/" }], currentPageLabel: "Legal notice" });
   });
 
-  it("links the parent pages of a nested page, with their address in the language", () => {
+  it("links the parent pages of a nested page, with their address", () => {
     expect(getBreadcrumbTrail("print.global", "fr")).toEqual({
       items: [
         { label: "Accueil", to: "/" },
-        { label: "Impression", to: "/imprimerie/" },
+        { label: "Impression", to: "/print/" },
       ],
       currentPageLabel: "Impression globale",
     });

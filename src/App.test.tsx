@@ -70,8 +70,8 @@ describe("App", () => {
     renderAt(
       "/",
       <>
-        <GoTo to="/mentions-legales/">to legal</GoTo>
-        <GoTo to="/en/legal-notice/">to english</GoTo>
+        <GoTo to="/legal/">to legal</GoTo>
+        <GoTo to="/en/legal/">to english</GoTo>
       </>,
     );
     const header = screen.getByRole("banner");
@@ -89,7 +89,7 @@ describe("App", () => {
   it("moves focus to the page heading after a client-side navigation, not on first render", () => {
     render(
       <StrictMode>
-        <MemoryRouter initialEntries={["/mentions-legales/"]}>
+        <MemoryRouter initialEntries={["/legal/"]}>
           <App />
           <GoTo to="/">to home</GoTo>
         </MemoryRouter>

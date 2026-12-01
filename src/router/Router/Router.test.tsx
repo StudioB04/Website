@@ -44,7 +44,7 @@ describe("Router", () => {
   });
 
   it("does not affect the other pages", () => {
-    renderAt("/mentions-legales/");
+    renderAt("/legal/");
 
     expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.legal.heading })).toBeDefined();
     expect(screen.queryByText(translate("fr", "pages.serverError.heading"))).toBeNull();

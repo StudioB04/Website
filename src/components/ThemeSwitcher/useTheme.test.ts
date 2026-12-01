@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyTheme, getStoredTheme, isTheme, THEME_STORAGE_KEY, themes, useTheme } from ".";
+import { applyTheme, getStoredTheme, isTheme, THEME_STORAGE_KEY, themes, useTheme } from "./useTheme";
 
 const root = document.documentElement;
 

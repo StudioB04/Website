@@ -1,5 +1,5 @@
 import { useLocation } from "react-router";
-import { PageDataProvider, type PageData } from "@/data";
+import { PageDataProvider, type PageData } from "@/pageData";
 import { I18nProvider } from "@/i18n";
 import { getLocaleFromPath, Router } from "@/router";
 import { StudioB04Provider } from "@studio_b04/ds";

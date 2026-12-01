@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
-import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./index";
+import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
+import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./pageData";
 
 const post = createLinkedinPost({ id: "urn:li:share:1", commentary: "Bonjour" });
 const linkedin = createLinkedinData([post]);

@@ -7,9 +7,9 @@ function CurrentPath() {
   return <output>{useLocation().pathname}</output>;
 }
 
-function renderLink(to: string, basename = "/") {
+function renderLink(to: string) {
   return render(
-    <MemoryRouter basename={basename} initialEntries={[basename]}>
+    <MemoryRouter initialEntries={["/"]}>
       <AppLink to={to} label="Lien" />
       <CurrentPath />
     </MemoryRouter>,
@@ -17,23 +17,18 @@ function renderLink(to: string, basename = "/") {
 }
 
 describe("AppLink", () => {
-  it("renders the path as is at the root of a domain", () => {
+  it("renders the path as is", () => {
     renderLink("/enseigne-signaletique/");
     expect(screen.getByRole("link", { name: "Lien" }).getAttribute("href")).toBe("/enseigne-signaletique/");
   });
 
-  it("prefixes the href with the router basename", () => {
-    renderLink("/enseigne-signaletique/", "/Website/");
-    expect(screen.getByRole("link", { name: "Lien" }).getAttribute("href")).toBe("/Website/enseigne-signaletique/");
+  it("keeps the trailing slash on the home link", () => {
+    renderLink("/");
+    expect(screen.getByRole("link", { name: "Lien" }).getAttribute("href")).toBe("/");
   });
 
-  it("keeps the trailing slash on the home link under a basename", () => {
-    renderLink("/", "/Website/");
-    expect(screen.getByRole("link", { name: "Lien" }).getAttribute("href")).toBe("/Website/");
-  });
-
-  it("navigates client-side, the router location excluding the basename", () => {
-    renderLink("/enseigne-signaletique/", "/Website/");
+  it("navigates client-side", () => {
+    renderLink("/enseigne-signaletique/");
     fireEvent.click(screen.getByRole("link", { name: "Lien" }));
     expect(screen.getByRole("status").textContent).toBe("/enseigne-signaletique/");
   });

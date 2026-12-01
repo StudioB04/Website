@@ -1,12 +1,12 @@
 # Site StudioB04
 
-Site vitrine statique et bilingue (français / anglais) de StudioB04.
+Site vitrine bilingue (français / anglais) de StudioB04.
 Pile : React 19, TypeScript, React Router, Tailwind 4 et le design system `@studio_b04/ds`.
-Toutes les pages sont pré-générées en HTML au build (SSG), puis hydratées dans le navigateur.
+Chaque page est rendue en HTML sur le serveur à chaque demande (SSR, une fonction Netlify), puis hydratée dans le navigateur.
 
 ## Prérequis
 
-- Node ≥ 22.22 (le script de pré-rendu est un fichier TypeScript exécuté directement par Node)
+- Node ≥ 22.22
 - npm
 - `@studio_b04/ds` ^0.1.11 (thème Tailwind depuis la 0.1.6 ; icônes affichables depuis la 0.1.8, voir « Limites connues »)
 
@@ -21,43 +21,54 @@ Le site est alors sur http://localhost:5173, et aussi sur le réseau local (`vit
 
 ## Commandes
 
-| Commande            | Rôle                                                          |
-| ------------------- | ------------------------------------------------------------- |
-| `npm run dev`       | Serveur de développement (Vite)                               |
-| `npm run build`     | Build client + serveur, puis pré-rendu dans `dist/client`     |
-| `npm run preview`   | Sert `dist/client` en local (rendu identique à la production) |
-| `npm test`          | Tests unitaires en mode watch (Vitest)                        |
-| `npm run test:run`  | Tests unitaires, une seule exécution                          |
-| `npm run typecheck` | Vérification TypeScript                                       |
+| Commande                            | Rôle                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`                       | Serveur de développement (Vite), sans le serveur Node : pas de posts LinkedIn |
+| `npm run build`                     | Build client (`dist/client`) puis fonction serveur (`netlify/functions`)      |
+| `npx netlify dev --dir dist/client` | Après `npm run build` : sert le site avec le runtime des fonctions Netlify    |
+| `npm test`                          | Tests unitaires en mode watch (Vitest)                                        |
+| `npm run test:run`                  | Tests unitaires, une seule exécution                                          |
+| `npm run typecheck`                 | Vérification TypeScript                                                       |
+
+`netlify dev` vient du CLI de Netlify, que `npx` télécharge au besoin : ce n'est pas une dépendance du projet.
 
 ## Comment ça marche
 
-**Au build**, `npm run build` enchaîne trois étapes :
+**Sur le serveur**, une fonction Netlify (`src/server/site.ts`) répond à toute adresse qui n'est pas un fichier du CDN (`assets/`, images, `favicon.svg`). Pour chaque demande, `createHandler` (`src/server/handler.ts`) :
 
-1. `build:client` compile le code du navigateur dans `dist/client`. Le fichier `index.html` sert de modèle, avec deux repères : `<!--app-head-->` et `<!--app-html-->`.
-2. `build:server` compile `src/entry/server.tsx` en un module Node (`dist/server/server.js`). Sa fonction `render(url)` utilise le rendu statique de React 19 (`prerender`) avec un `StaticRouter`.
-3. `prerender` (`scripts/prerender.ts`) appelle `render()` pour chaque page et chaque langue, insère le HTML et le `<head>` dans le modèle, et écrit un `index.html` par page. Il génère aussi `404.html`, `sitemap.xml` et `robots.txt` (pas de sitemap en préprod, voir plus bas), puis supprime `dist/server`.
+- sert `/robots.txt`, `/sitemap.xml` (pas de sitemap en préprod, voir plus bas) et l'API `/api/linkedin-posts` (les posts LinkedIn, une page à la fois : voir « Actualités ») ;
+- redirige (301) une adresse sans slash final vers la même adresse avec slash ;
+- appelle `render(url)` (`src/server/render.tsx`, le rendu statique de React 19 avec un `StaticRouter`), insère le HTML et le `<head>` dans le modèle `index.html` et renvoie la page, avec le statut 200, ou 404 pour une adresse sans page ;
+- ajoute les en-têtes de cache : le CDN de Netlify garde la page 5 minutes, puis la resert périmée jusqu'à 24 h pendant qu'elle se met à jour.
 
-**Dans le navigateur**, `src/entry/client.tsx` hydrate le HTML existant. Ensuite, la navigation passe par React Router : aucune page n'est rechargée. `MainLayout` est une route de layout unique (`<Route element={<MainLayout />}>` dans le composant `Router`, les pages s'affichent dans son `<Outlet />`) : l'en-tête, le pied de page et leur état restent en place d'une page à l'autre, y compris au changement de langue (un test le vérifie). Un état global qui doit survivre à la navigation (un toast, par exemple) peut donc vivre dans `MainLayout` ou dans `App.tsx`, au-dessus de `<Router />`. Seul un rafraîchissement du navigateur ou la saisie d'une adresse recharge le site.
+**Au build**, `npm run build` enchaîne deux étapes :
 
-**En développement**, la page est rendue uniquement dans le navigateur, sans pré-rendu : les balises SEO du `<head>` n'y sont pas injectées. Pour voir le résultat réel, utiliser `npm run build` puis `npm run preview`.
+1. `build:client` compile le code du navigateur dans `dist/client`. Le fichier `index.html` sert de modèle, avec trois repères : `<!--app-head-->`, `<!--app-html-->` et `<!--app-data-->`.
+2. `build:function` compile `src/server/site.ts` en un seul fichier autonome, `netlify/functions/site.js` (le modèle y est embarqué), puis supprime `dist/client/index.html` : sinon le CDN servirait ce modèle vide à la place de la fonction pour `/`.
+
+Le handler ne dépend ni de Netlify ni de React (tout lui est injecté) : il est testé avec un faux `render` et de faux posts dans `src/server/handler.test.ts`.
+
+**Dans le navigateur**, `src/main.tsx` hydrate le HTML existant. Ensuite, la navigation passe par React Router : aucune page n'est rechargée. `MainLayout` est une route de layout unique (`<Route element={<MainLayout />}>` dans le composant `Router`, les pages s'affichent dans son `<Outlet />`) : l'en-tête, le pied de page et leur état restent en place d'une page à l'autre, y compris au changement de langue (un test le vérifie). Un état global qui doit survivre à la navigation (un toast, par exemple) peut donc vivre dans `MainLayout` ou dans `App.tsx`, au-dessus de `<Router />`. Seul un rafraîchissement du navigateur ou la saisie d'une adresse recharge le site.
+
+**En développement**, la page est rendue uniquement dans le navigateur, sans le serveur Node : les balises SEO du `<head>` n'y sont pas injectées, et la page Actualités n'a pas de posts (`/api/linkedin-posts` n'existe pas : elle affiche « Aucune actualité »). Pour voir le résultat réel, utiliser `npm run build` puis `npx netlify dev --dir dist/client` (http://localhost:8888).
 
 ## URL et langues
 
-Le français (langue par défaut) est à la racine, les autres langues sont préfixées, et **chaque page a une adresse traduite dans chaque langue**. Il n'y a pas de redirection selon la langue du navigateur.
+Le français (langue par défaut) est à la racine, les autres langues sont préfixées, et **chaque page a la même adresse dans les deux langues** : seul le préfixe `/en/` change. Cette adresse est le nom du dossier de la page, en minuscules avec des tirets, sans rien à écrire dans les fichiers de langue. Il n'y a pas de redirection selon la langue du navigateur.
 
-| Page             | Français             | Anglais             |
-| ---------------- | -------------------- | ------------------- |
-| Accueil          | `/`                  | `/en/`              |
-| Numérique        | `/numerique/`        | `/en/digital/`      |
-| Impression       | `/impression/`       | `/en/print/`        |
-| Enseignes        | `/enseignes/`        | `/en/signs/`        |
-| Salons           | `/salons/`           | `/en/trade-shows/`  |
-| Mentions légales | `/mentions-legales/` | `/en/legal-notice/` |
+| Page             | Dossier de `src/pages` | Français      | Anglais          |
+| ---------------- | ---------------------- | ------------- | ---------------- |
+| Accueil          | `Home`                 | `/`           | `/en/`           |
+| Numérique        | `Web`                  | `/web/`       | `/en/web/`       |
+| Impression       | `Print`                | `/print/`     | `/en/print/`     |
+| Enseignes        | `Enseignes`            | `/enseignes/` | `/en/enseignes/` |
+| Salons           | `Salons`               | `/salons/`    | `/en/salons/`    |
+| Actualités       | `Blog`                 | `/blog/`      | `/en/blog/`      |
+| Mentions légales | `Legal`                | `/legal/`     | `/en/legal/`     |
 
-Six pages pour l'instant. Numérique, Impression, Enseignes et Salons (`Web`, `Print`, `Enseignes`, `Salons` dans `src/pages`) sont des pages provisoires, avec un seul `<div>` de texte. Le bloc `pages.actu` (`/actualites/`, `/en/actuality/`) est dans les fichiers de langue, mais le dossier `src/pages/Actu` n'existe plus : cette adresse affiche donc la 404. Toute autre adresse affiche aussi la page 404.
+Sept pages pour l'instant. Numérique, Impression, Enseignes et Salons (`Web`, `Print`, `Enseignes`, `Salons` dans `src/pages`) sont des pages provisoires, avec un seul `<div>` de texte. Renommer un dossier change l'adresse de sa page (et la clé de son bloc dans les JSON) : à faire avant la mise en ligne, sinon l'ancienne adresse a besoin d'une redirection. Toute adresse qui n'est pas dans ce tableau affiche la page 404.
 
-Les pages se trouvent toutes seules : chaque fichier `src/pages/<Dossier>/<Dossier>.tsx` est une page, et le chemin de ses dossiers donne son identifiant (`Print/Global/Global.tsx` → `print.global`) et le bloc de ses textes dans les JSON (`pages.print.global`). `Home/Home.tsx` est l'accueil, et le dossier `Error` est réservé à la page d'erreur. L'adresse d'une page est la suite des `slug` de ses dossiers, traduits dans `locales/fr.json` et `locales/en.json` : si `pages.print.slug` vaut `imprimerie` en français et `print` en anglais, et `pages.print.global.slug` vaut `global`, la page est servie à `/imprimerie/global/` et `/en/print/global/`. Le bloc d'une page peut aussi porter un `link`, le libellé de son lien dans le menu principal (`pages.web.link`). Sans `slug`, l'adresse d'un dossier est son nom en minuscules avec des tirets (`TradeShows` → `trade-shows`). Vite liste les pages au build (`import.meta.glob`, `src/router/routes/pageModules.ts`) et le composant `Router` (`src/router/Router/Router.tsx`) génère une `<Route>` par page et par langue, pour le français (racine) et sous `<Route path="en">` : il n'y a aucune liste à tenir. `src/App.tsx` se limite à fournir la langue (`I18nProvider`) et à afficher `<Router />`. `src/router/routes/routes.ts` fournit les fonctions qui dérivent les adresses complètes (`getSlug`, `getPath`, `getAlternates`, `findPage`, `getAllRoutes`), utilisées par `hreflang`, le sitemap et le lien de retour des pages d'erreur ; `isCurrentPage(pageId, pathname)` dit si une page est celle qui est affichée (le `pathname` vient de `useLocation()`), pour poser `aria-current="page"` sur le lien d'un menu ; `src/router/routes/pageFiles.ts` contient les règles de nommage, testables sans Vite. La langue par défaut est `defaultLocale` dans `src/i18n/index.tsx`. L'identifiant d'une page est une simple chaîne (`"home"`, `"print.global"`) : TypeScript ne le vérifie pas, ce sont les tests qui contrôlent que chaque page trouvée a son bloc. Une adresse ne doit jamais commencer par un code de langue (`en`), ni être celle d'une autre page de la même langue : des tests le vérifient, ainsi que la présence du titre et de la description de chaque page dans les deux langues.
+Les pages se trouvent toutes seules : chaque fichier `src/pages/<Dossier>/<Dossier>.tsx` est une page, et le chemin de ses dossiers donne son identifiant (`Print/Global/Global.tsx` → `print.global`) et le bloc de ses textes dans les JSON (`pages.print.global`). `Home/Home.tsx` est l'accueil. L'adresse d'une page est la suite des noms de ses dossiers, en minuscules avec des tirets (`TradeShows` → `trade-shows`) : `Print/Global/Global.tsx` est servie à `/print/global/` et `/en/print/global/`. Le bloc d'une page peut aussi porter un `link`, le libellé de son lien dans le menu principal (`pages.web.link`). Vite liste les pages au build (`import.meta.glob`, `src/router/routes/pageModules.ts`) et le composant `Router` (`src/router/Router/Router.tsx`) génère une `<Route>` par page, une fois pour le français (racine) et une fois sous `<Route path="en">` : il n'y a aucune liste à tenir. `src/App.tsx` se limite à fournir la langue (`I18nProvider`) et à afficher `<Router />`. `src/router/routes/routes.ts` fournit les fonctions qui dérivent les adresses complètes (`getPath(pageId, locale)`, qui refuse un identifiant sans page, `getAlternates`, `findPage`, `getAllRoutes`), utilisées par `hreflang`, le sitemap et le lien de retour des pages d'erreur ; `isCurrentPage(pageId, pathname)` dit si une page est celle qui est affichée (le `pathname` vient de `useLocation()`), pour poser `aria-current="page"` sur le lien d'un menu ; `src/router/routes/pageFiles.ts` contient les règles de nommage, testables sans Vite : chaque page porte son identifiant (`id`) et son adresse (`slug`, vide pour l'accueil). La langue par défaut est `defaultLocale` dans `src/i18n/index.tsx`. L'identifiant d'une page est une simple chaîne (`"home"`, `"print.global"`) : TypeScript ne le vérifie pas, ce sont les tests qui contrôlent que chaque page trouvée a son bloc. Une adresse ne doit jamais commencer par un code de langue (`en`), ni être celle d'une autre page : des tests le vérifient, ainsi que la présence du titre et de la description de chaque page dans les deux langues.
 
 ## Textes et traductions
 
@@ -65,7 +76,7 @@ Tous les textes sont dans `src/i18n/locales/fr.json` et `src/i18n/locales/en.jso
 
 - `site` : `site.name`, le nom du site (balises du `<head>`) ;
 - `common` : les textes partagés par les layouts : `skiplinks.{header,main,footer}` (liens d'évitement), `main-menu.title` (nom du menu principal), `buttons.{scroll-to-top,back-to-home}`, `languageSwitcher` (nom du choix de langue) et `settings` (`title` du panneau de réglages, `theme.{title,light,dark,system}` pour le choix du thème) ;
-- `pages` : un bloc par page, dont la clé est le chemin de ses dossiers en camelCase (`"home"`, `"legal"`, `"web"`, `"print.global"`), avec `pageTitle` et `description` (le `<head>` : le `pageTitle` s'écrit sans le nom du site, qui est ajouté dans le code, voir « SEO »), `heading` (le `h1`, quand il diffère du `title` : `legal`), `slug` (l'adresse) et `link` (le libellé du menu). Le bloc `error` (`pageTitle` et `title` avec `{{status}}`, `text`) est prévu pour les pages d'erreur.
+- `pages` : un bloc par page, dont la clé est le chemin de ses dossiers en camelCase (`"home"`, `"legal"`, `"web"`, `"print.global"`), avec `pageTitle` et `description` (le `<head>` : le `pageTitle` s'écrit sans le nom du site, qui est ajouté dans le code, voir « SEO »), `heading` (le `h1`, quand il diffère du `title` : `legal`) et `link` (le libellé du menu). Le bloc `error` (`pageTitle` et `title` avec `{{status}}`, `text`) est prévu pour les pages d'erreur.
 
 Les composants lisent les textes avec la fonction `t`, qui prend la clé (le chemin dans le JSON, séparé par des points) et, au besoin, les valeurs à insérer :
 
@@ -79,17 +90,17 @@ t(`pages.${page}.link`); // clé construite : aucune vérification à la compila
 Dans le JSON, un paramètre s'écrit `{{nom}}` (`"Erreur {{status}}."`) et `t("la.cle", { status: 404 })` le remplace. Les clés ne sont plus typées (`MessageKey` est un simple `string`) : une faute de frappe ne se voit pas à la compilation. Une clé introuvable à l'exécution renvoie la clé elle-même, ce qui la rend visible dans la page. Un marqueur sans valeur correspondante reste tel quel (`{{nom}}`).
 
 - `translate(locale, key, params)`, exportée par `@/i18n`, fait la même chose sans React (utilisée pour les balises du `<head>`, voir `src/head/index.ts`).
-- `findMessage(locale, key)` renvoie le texte, ou `undefined` s'il n'existe pas (là où `translate` renvoie la clé) : c'est ce qui sert à lire le `slug` d'une page, qui peut être absent.
+- `findMessage(locale, key)` renvoie le texte, ou `undefined` s'il n'existe pas (là où `translate` renvoie la clé) : c'est ce qui sert à lire le libellé d'une page (`heading`, `link`, `title`), qui peut être absent.
 - `useI18n()` renvoie aussi `locale` et `messages` (le dictionnaire complet).
-- `formatDate(locale, isoDate?)`, exportée par `@/i18n`, écrit une date longue avec une majuscule à chaque mot (`Mardi 24 Novembre 2026`) : celle du jour, ou `isoDate` (`"2026-11-24"`). Elle passe par l'API Temporal quand le navigateur la fournit et par `Date` sinon (Node 22 au prérendu) : le texte est le même des deux côtés, donc sans écart à l'hydratation.
+- Les dates s'écrivent avec `new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" })` (`LinkedinPost` : « 24 novembre 2026 », « November 24, 2026 ») : la langue **et** le fuseau sont fixés, sinon le serveur (Node) et le navigateur écriraient deux textes différents et l'hydratation échouerait. Il n'y a plus de `formatDate` dans `@/i18n`.
 
-Les pages d'erreur (`src/pages/Error/Error.tsx`) lisent `pages.notFound` et `pages.serverError` (`heading`, `intro`), ainsi que `common.buttons.back-to-home` pour le lien de retour. Les fichiers de langue n'ont pour l'instant que le bloc `pages.error` : tant que les deux ne sont pas rapprochés, ces pages affichent les clés à la place des textes, et la 404 n'a ni titre ni description propres dans le `<head>`.
+Les pages d'erreur (`src/components/ErrorPage/ErrorPage.tsx`, un composant : elle n'a pas d'adresse) lisent `pages.notFound` et `pages.serverError` (`heading`, `intro`), ainsi que `common.buttons.back-to-home` pour le lien de retour. Les fichiers de langue n'ont pour l'instant que le bloc `pages.error` : tant que les deux ne sont pas rapprochés, ces pages affichent les clés à la place des textes, et la 404 n'a ni titre ni description propres dans le `<head>`.
 
-Les pages `Home` et `Legal` n'affichent que du lorem ipsum (et, pour `Legal`, son titre et sa description lus dans le JSON). Restent aussi écrits en dur : le bouton « On s'apelle ? » et le libellé « Open main menu » de `MainNavigation`, et le texte de `SubFooter` (non affiché). Les fichiers de langue contiennent encore le bloc `pages.actu`, qu'aucune page ne lit ; les anciens textes des pages retirées, dont les mentions légales avec leurs `[À compléter]`, sont dans l'historique git.
+Les pages `Home` et `Legal` n'affichent que du lorem ipsum (et, pour `Legal`, son titre et sa description lus dans le JSON). Restent aussi écrits en dur : le bouton « On s'apelle ? » et le libellé « Open main menu » de `MainNavigation`, et le texte de `SubFooter` (non affiché). Les anciens textes des pages retirées, dont les mentions légales avec leurs `[À compléter]`, sont dans l'historique git.
 
 ## SEO
 
-`src/head/index.ts` génère au build, pour chaque page : titre, description, URL canonique, liens `hreflang` (dont `x-default` vers le français), Open Graph, et JSON-LD sur l'accueil. La page 404 est en `noindex`, ainsi que toutes les pages de la préprod (voir « Préproduction »). Le titre de l'onglet est le `pageTitle` de la page suivi de ` | StudioB04` : le nom du site est ajouté une seule fois, dans `getPageMeta` (`src/head/index.ts`), donc aussi bien dans le `<title>` pré-rendu que dans `document.title` côté navigateur (`Accueil | StudioB04`, `Erreur 404 | StudioB04` pour une adresse inconnue). Le `title` du bloc n'est pas celui du `<head>`. Côté navigateur, `Router` met à jour le titre, la description et l'attribut `lang` à chaque changement de page. Le reste du `<head>` (canonical, `hreflang`, Open Graph, `robots`, JSON-LD) n'est écrit qu'au build et ne suit pas la navigation sans rechargement : chaque adresse a son propre HTML pré-rendu, c'est lui que lisent les moteurs de recherche.
+`src/head/index.ts` génère, pour chaque page rendue : titre, description, URL canonique, liens `hreflang` (dont `x-default` vers le français), Open Graph, et JSON-LD sur l'accueil. La page 404 est en `noindex`, ainsi que toutes les pages de la préprod (voir « Préproduction »). Le titre de l'onglet est le `pageTitle` de la page suivi de ` | StudioB04` : le nom du site est ajouté une seule fois, dans `getPageMeta` (`src/head/index.ts`), donc aussi bien dans le `<title>` pré-rendu que dans `document.title` côté navigateur (`Accueil | StudioB04`, `Erreur 404 | StudioB04` pour une adresse inconnue). Le `title` du bloc n'est pas celui du `<head>`. Côté navigateur, `Router` met à jour le titre, la description et l'attribut `lang` à chaque changement de page. Le reste du `<head>` (canonical, `hreflang`, Open Graph, `robots`, JSON-LD) n'est écrit qu'au build et ne suit pas la navigation sans rechargement : chaque adresse a son propre HTML pré-rendu, c'est lui que lisent les moteurs de recherche.
 
 ## Accessibilité
 
@@ -97,7 +108,7 @@ Les pages `Home` et `Legal` n'affichent que du lorem ipsum (et, pour `Legal`, so
 - Le menu principal (`MainNavigation`) est une `<nav>` nommée (`common.main-menu.title`) dont le lien de la page affichée porte `aria-current="page"` (`isCurrentPage`). Sur petit écran, il se range dans une fenêtre (`Dialog` du design system) ouverte par un bouton, et se referme au choix d'une page. Au survol ou au focus clavier d'un lien, un fond unique glisse d'un lien à l'autre (`::after` de la liste, positionné par ancrage CSS ; si le navigateur ne gère pas l'ancrage, le fond reste sur le lien lui-même).
 - Un fil d'Ariane (`Breadcrumb`, avant le contenu de `main`) est généré à partir de l'adresse : l'accueil (icône, nommée par `common.breadcrumb.home`), les pages mères d'une page imbriquée, puis la page courante en `aria-current="page"`. C'est une `<nav>` nommée (`common.breadcrumb.title`). Il n'apparaît ni sur l'accueil ni sur la 404. Le libellé d'une page est son `heading` (celui du `h1`), sinon son `link` (celui du menu), sinon son `title`.
 - Le bouton « retour en haut » est hors de l'ordre de tabulation et de l'arbre d'accessibilité tant qu'il est caché (`inert`) ; il a un `title` et un texte pour lecteur d'écran traduits (`common.buttons.scroll-to-top`).
-- `AppLink` et `LanguageSwitcher` (non affiché pour l'instant) signalent la page courante par `aria-current` et la langue par `lang`.
+- `AppLink` et `LanguageButton` mènent à une page par une navigation interne, sans rechargement ; `LanguageButton` signale la langue par `lang` et `hrefLang`.
 - Anneau de focus visible sur tous les éléments, fourni par le reset du design system.
 - Après une navigation, le focus se place sur le titre `h1` de la page, dans `#main` (pas au premier chargement) : le `h1` de chaque page doit donc porter `tabIndex={-1}`, sinon le focus ne bouge pas.
 - Attribut `lang` sur chaque lien du sélecteur de langue.
@@ -127,7 +138,7 @@ Le bouton « retour en haut » (`.main-layout__inner__top-button`) est fixe, au-
 
 **`GlassBlock` :** composant d'habillage « verre dépoli » (`src/components/GlassBlock`) : un bloc arrondi, translucide et flouté (`backdrop-filter`), `div` par défaut ; la propriété `as` choisit une autre balise (`<GlassBlock as="section">`) et les autres propriétés HTML passent à l'élément.
 
-**Réglages :** le bouton fixe sur le bord de la page (`SettingsPanel`, rendu par `MainLayout`) ouvre un dialog qui contient `LanguageButton` (un bouton vers la même page dans l'autre langue, avec navigation interne) et `ThemeSwitcher` (clair, sombre ou système). Le thème est géré par `useTheme()` (`src/theme`) : l'attribut `data-ds-theme` de `<html>` (absent pour « système »), mémorisé dans `localStorage` ; un petit script en ligne de `index.html` le repose avant le premier affichage pour éviter un clignotement.
+**Réglages :** le bouton fixe sur le bord de la page (`SettingsPanel`, rendu par `MainLayout`) ouvre un dialog qui contient `LanguageButton` (un bouton vers la même page dans l'autre langue, avec navigation interne) et `ThemeSwitcher` (clair, sombre ou système). Le thème est géré par `useTheme()` (`src/components/ThemeSwitcher/useTheme.ts`, utilisé seulement par `ThemeSwitcher`) : l'attribut `data-ds-theme` de `<html>` (absent pour « système »), mémorisé dans `localStorage` ; un petit script en ligne de `index.html` le repose avant le premier affichage pour éviter un clignotement.
 
 Classes issues du thème : `bg-secondary`, `text-secondary`, `text-brand`, `border-primary`, `text-title-xl`, `leading-title-xl`, `rounded-lg`, etc. L'espacement est basé sur `--ds-spacing-unit` (0,5 rem) : `p-3` = 1,5 rem. Le thème supprime la palette Tailwind par défaut (`--color-*: initial`) : seules les couleurs du design system existent. Pour une valeur sans classe, utiliser un jeton en valeur arbitraire : `bg-(--ds-bg-inverse)`, `text-(color:--ds-text-inverse)`.
 
@@ -135,7 +146,7 @@ Par défaut, le site suit le réglage clair/sombre du système, uniquement en CS
 
 ## Tests
 
-Vitest, jsdom et Testing Library. Les tests sont à côté du code (`*.test.ts(x)`). Ils couvrent la découverte des pages dans `src/pages` (nommage, pages imbriquées, repli sur le nom du dossier), les routes et les chemins par langue, les fichiers de langue (mêmes clés et mêmes paramètres en français et en anglais, `translate`, `findMessage`), le `<head>` (SEO), `MainLayout` (`src/layouts/MainLayout/MainLayout.test.tsx` : les trois repères, les liens d'évitement, le layout qui reste monté entre deux pages, les variables `--header-height`, `--main-height` et `--footer-height`, le bouton « retour en haut » : seuil de 400 px, `inert`, clic, arrêt de l'écoute au démontage), `GlassBlock` (balise `as`, classes, propriétés transmises), l'application (lien d'évitement, chaque adresse de `getAllRoutes()`, accueil à la racine, page 404, focus après navigation), les pages d'erreur (`Error.test.tsx` : textes 404 et 500 dans chaque langue ; `ErrorBoundary.test.tsx` et `Router.test.tsx` : une page qui plante affiche la 500 dans le layout, sans toucher aux autres pages ; `Router.nested.test.tsx` : le routage de pages simulées, dont des pages imbriquées, et leur 404 pour une mauvaise langue) et le pré-rendu serveur (`src/entry/server.test.tsx`, exécuté sans jsdom), le démarrage dans le navigateur (`src/entry/client.test.tsx` : `createRoot` sur une page vide, hydratation sans écart du HTML pré-rendu, sous-dossier d'hébergement), `AppLink` et les liens sous un sous-dossier d'hébergement, le fil d'Ariane (`breadcrumb.test.ts` : le chemin et les libellés d'une page, imbriquée ou non ; `Breadcrumb.test.tsx` : langue, sous-dossier, navigation sans rechargement), et le mode préprod (`noindex`).
+Vitest, jsdom et Testing Library. Les tests sont à côté du code (`*.test.ts(x)`). Ils couvrent la découverte des pages dans `src/pages` (nommage, pages imbriquées, repli sur le nom du dossier), les routes et les chemins par langue, les fichiers de langue (mêmes clés et mêmes paramètres en français et en anglais, `translate`, `findMessage`), le `<head>` (SEO), `MainLayout` (`src/layouts/MainLayout/MainLayout.test.tsx` : les trois repères, les liens d'évitement, le layout qui reste monté entre deux pages, les variables `--header-height`, `--main-height` et `--footer-height`, le bouton « retour en haut » : seuil de 400 px, `inert`, clic, arrêt de l'écoute au démontage), `GlassBlock` (balise `as`, classes, propriétés transmises), l'application (lien d'évitement, chaque adresse de `getAllRoutes()`, accueil à la racine, page 404, focus après navigation), les pages d'erreur (`ErrorPage.test.tsx` : textes 404 et 500 dans chaque langue ; `ErrorBoundary.test.tsx` et `Router.test.tsx` : une page qui plante affiche la 500 dans le layout, sans toucher aux autres pages ; `Router.nested.test.tsx` : le routage de pages simulées, dont des pages imbriquées, et leur 404 pour une mauvaise langue) et le pré-rendu serveur (`src/server/render.test.tsx`, exécuté sans jsdom), le démarrage dans le navigateur (`src/main.test.tsx` : `createRoot` sur une page vide, hydratation sans écart du HTML pré-rendu, y compris la page Actualités avec ses posts), l'API des posts et leur lecture côté serveur (`src/server/handler.test.ts`, `src/server/linkedinPosts.test.ts` : paramètres, statuts, mémoire de 5 minutes, jeton absent), la page Actualités (`Blog.test.tsx`, `Blog.pagination.test.tsx`, `useLinkedinPosts.test.tsx`, `LinkedinPost.test.tsx` : pages demandées à l'API, focus, échec, images), `AppLink` (adresse telle quelle, navigation sans rechargement), le fil d'Ariane (`breadcrumb.test.ts` : le chemin et les libellés d'une page, imbriquée ou non ; `Breadcrumb.test.tsx` : langue, navigation sans rechargement), et le mode préprod (`noindex`).
 
 Les textes attendus par les tests des pages d'erreur et de `MainLayout` sont lus avec `translate()` et `dictionaries` plutôt qu'écrits en dur : ils suivent donc les fichiers de langue (mais ne détectent pas une clé absente, qui s'affiche telle quelle des deux côtés). `src/setup-tests.ts` nettoie le DOM après chaque test et remplace `matchMedia`, absente de jsdom, par un stub (aucune requête ne correspond : écran étroit) ; `MainNavigation` en a besoin, via `useWindowSize` du design system. Un test qui veut un écran large remplace ce stub avec `vi.stubGlobal("matchMedia", …)`. Pas encore de test pour `isCurrentPage`, `MainNavigation`, `Header` ni `Footer`.
 
@@ -144,23 +155,24 @@ Les textes attendus par les tests des pages d'erreur et de `MainLayout` sont lus
 ```
 index.html                  modèle HTML du build (repères <!--app-head-->, <!--app-html--> et <!--app-data-->, police Red Hat Display, color-scheme)
 public/                     favicon
-scripts/prerender.ts        pré-rendu : une page HTML par route, 404, fichiers de données (data/…json), sitemap, robots
-scripts/pageDataPlugin.ts   plugin Vite de `npm run dev` : sert data/…json et charge les LINKEDIN_* de .env.local (et ses tests)
-.github/workflows/          déploiement de la préprod sur GitHub Pages (deploy-preprod.yml)
+src/server/handler.ts       le serveur : robots, sitemap, /api/linkedin-posts, redirections, rendu des pages, cache (et ses tests)
+src/server/render.tsx       render(url) : le rendu statique d'une page (HTML, <head>, données, langue, statut), appelé par le handler (et ses tests)
+src/server/linkedinPosts.ts loadLinkedinPosts : lit une page de posts avec le jeton de l'environnement, la garde 5 minutes (et ses tests)
+src/server/site.ts          l'entrée de la fonction Netlify
+netlify.toml                build, dossier publié et dossier de la fonction Netlify
 vite.config.ts              Vite, React, Tailwind, Vitest
 src/
   App.tsx                   fournit la langue (I18nProvider) et le design system (StudioB04Provider), et affiche <Router />
-  entry/                    client.tsx : hydratation ; server.tsx : rendu statique d'une URL ; pageData.ts : les données lues au build, côté serveur seulement ; linkedinMedia.ts : copie des images des posts dans le site (et leurs tests)
-  api/                      Linkedin/Linlkedin.ts : getLinkedinPosts (les posts, et ce qu'il faut demander à LinkedIn pour les compléter, renvoyés tels que LinkedIn les donne), LinkedinApiError ; Linkedin/Linlkedin.type.ts : les types de ce que LinkedIn répond ; linkedinPost.fixture.ts : un post et des données de test ; à n'appeler que depuis Node (et leurs tests)
-  data/                     index.tsx : PageData (les données d'une page), PageDataProvider, usePageData, renderPageData (balise <script> du HTML) et readPageData (et son test)
-  router/                   Router/Router.tsx : les <Route> générées (une par page de src/pages et par langue : français à la racine, anglais sous /en/ ; la 404) et la mise à jour de lang/titre/description/focus ; ErrorBoundary/ErrorBoundary.tsx : la page 500 si une page plante ; routes/ : routes.ts (getSlug, getPath, getAlternates, findPage, isCurrentPage…), pageFiles.ts (règles de nommage des pages) et pageModules.ts (pages trouvées par Vite), avec leurs tests ; index.ts exporte le tout
+  main.tsx                  l'entrée du navigateur : hydrate le HTML du serveur (ou rend la page, sans HTML préalable) ; main.test.tsx
+  pageData.tsx              PageData (ce que le serveur a lu pour une page), PageDataProvider, usePageData, renderPageData (balise <script> du HTML) et readPageData (et son test)
+  linkedin/                 Linkedin.ts : getLinkedinPosts (les posts, et ce qu'il faut demander à LinkedIn pour les compléter, renvoyés tels que LinkedIn les donne), LinkedinApiError ; Linkedin.type.ts : les types de ce que LinkedIn répond ; commentary.ts : le texte d'un post sans la syntaxe de LinkedIn ; linkedinPost.fixture.ts : un post et des pages de test ; à n'appeler que depuis Node, sauf commentary.ts (et leurs tests)
+  router/                   Router/Router.tsx : les <Route> générées (une par page de src/pages, répétées pour le français à la racine et l'anglais sous /en/ ; la 404) et la mise à jour de lang/titre/description/focus ; ErrorBoundary/ErrorBoundary.tsx : la page 500 si une page plante ; routes/ : routes.ts (getPath, getAlternates, findPage, isCurrentPage…), pageFiles.ts (règles de nommage des pages : identifiant et adresse) et pageModules.ts (pages trouvées par Vite), avec leurs tests ; index.ts exporte le tout
   head/                     index.ts : balises SEO du <head> (et son test)
-  config.ts                 URL publique, sous-dossier d'hébergement (BASE_URL) et mode préprod (NOINDEX)
-  i18n/                     index.tsx (I18nProvider, useI18n, t, translate, findMessage, formatDate), formatDate.ts (date longue : Temporal, sinon Date), locales/fr.json et en.json (et les tests)
-  theme/                    index.ts : useTheme (thème clair, sombre ou du système), applyTheme, getStoredTheme (et son test)
-  components/               un dossier par composant (AppLink, GlassBlock, LanguageButton, LanguageSwitcher, Breadcrumb, SettingsPanel, ThemeSwitcher) et index.ts qui les exporte
+  config.ts                 URL publique (SITE_URL) et mode préprod (NOINDEX)
+  i18n/                     index.tsx (I18nProvider, useI18n, t, translate, findMessage), locales/fr.json et en.json (et les tests)
+  components/               un dossier par composant (AppLink, Breadcrumb, ErrorPage, GlassBlock, HeroSection, LanguageButton, LinkedinPost, PageTitle, SettingsPanel, ThemeSwitcher, avec useTheme.ts) et index.ts qui les exporte
   layouts/                  un dossier par layout, avec son .css : MainLayout (liens d'évitement, en-tête, <main> avec l'<Outlet /> et le bouton « retour en haut », pied de page ; son test), Header (logo, MainNavigation), MainNavigation (menu principal), Footer, SubFooter (non affiché) ; index.ts les exporte
-  pages/                    un dossier par page, imbriquable (Home, Legal, Web, Print, Enseignes, Salons ; Print/Global/Global.tsx pour une page imbriquée) ; Error/Error.tsx : pages 404 et 500, sans adresse ; index.ts n'exporte que ErrorPage
+  pages/                    un dossier par page, imbriquable (Home, Legal, Blog avec useLinkedinPosts, Web, Print, Enseignes, Salons ; Print/Global/Global.tsx pour une page imbriquée)
   styles/global.css         ordre des couches CSS, imports (Tailwind, design system), police, blocs :root et #root
   setup-tests.ts            configuration Vitest (nettoyage du DOM, stub de matchMedia)
 ```
@@ -174,7 +186,7 @@ Pour ajouter un composant : créer `src/components/<Nom>/<Nom>.tsx` (`export def
 ## Ajouter une page
 
 1. Créer `src/pages/<Nom>/<Nom>.tsx` (`export default function <Nom>`), par exemple `src/pages/About/About.tsx` : la route existe aussitôt, il n'y a rien à déclarer ni à exporter. Une page dans un sous-dossier (`src/pages/Print/Global/Global.tsx`) a l'adresse de ses dossiers parents suivie de la sienne.
-2. Dans `locales/fr.json` et `locales/en.json`, ajouter sous `pages` un bloc dont la clé est le nom du dossier en camelCase (`"about"` ; pour une page imbriquée, le bloc `"global"` se place dans le bloc `"print"`), avec `pageTitle` et `description` (obligatoires : ils servent au `<head>`) et `slug` si l'adresse n'est pas le nom du dossier en kebab-case (`"a-propos"` / `"about"`). Les autres champs (`heading`, `intro`…) sont lus par la page avec `t("pages.about.heading")`.
+2. Dans `locales/fr.json` et `locales/en.json`, ajouter sous `pages` un bloc dont la clé est le nom du dossier en camelCase (`"about"` ; pour une page imbriquée, le bloc `"global"` se place dans le bloc `"print"`), avec `pageTitle` et `description` (obligatoires : ils servent au `<head>`). L'adresse est le nom du dossier en kebab-case, rien à écrire pour elle. Les autres champs (`heading`, `intro`…) sont lus par la page avec `t("pages.about.heading")`.
 3. Pour l'afficher dans le menu principal : ajouter son identifiant à la liste de `MainNavigationInner` (`src/layouts/MainNavigation/MainNavigation.tsx`, aujourd'hui `["web", "print", "enseignes", "salons"]`) et un `link` (le libellé du lien) à son bloc `pages` dans les deux langues.
 4. Lancer `npm run test:run` : un test échoue si une page n'a pas son titre et sa description dans les deux langues, et le test « renders $path » vérifie qu'elle s'affiche à chacune de ses adresses.
 
@@ -182,27 +194,29 @@ Pour ajouter un composant : créer `src/components/<Nom>/<Nom>.tsx` (`export def
 
 1. Créer `src/i18n/locales/xx.json` avec les mêmes clés que `fr.json` (blocs `site`, `common` et `pages`).
 2. L'ajouter à `locales`, `localeNames` et `dictionaries` dans `src/i18n/index.tsx`, et à `ogLocales` dans `src/head/index.ts`.
-3. Ajouter `<Route path="xx">{pages("xx")}</Route>` à côté de `<Route path="en">` dans `src/router/Router/Router.tsx`, et les textes de chaque page dans `xx.json` (`title`, `description` et, au besoin, `slug`).
+3. Ajouter `<Route path="xx">{pages()}</Route>` à côté de `<Route path="en">` dans `src/router/Router/Router.tsx`, et les textes de chaque page dans `xx.json` (`title` et `description`).
 
 ## Configuration
 
-Cinq variables, lues au build (aucune n'est nécessaire pour un build local ordinaire) :
+Deux variables lues **au build** (donc figées dans la fonction ; aucune n'est nécessaire pour un build local ordinaire), et deux lues **à l'exécution** par le serveur :
 
-| Variable        | Rôle                                                                                                | Défaut                     |
-| --------------- | --------------------------------------------------------------------------------------------------- | -------------------------- |
-| `VITE_SITE_URL` | URL publique complète, sous-dossier compris (canonical, `hreflang`, sitemap)                        | `https://www.studiob04.fr` |
-| `BASE_PATH`     | Sous-dossier d'hébergement (`/Website`). Devient le `base` de Vite et le `basename` de React Router | vide (racine du domaine)   |
-| `VITE_NOINDEX`  | `true` : mode préprod (`noindex` sur toutes les pages, pas de sitemap)                              | non défini                 |
+| Variable                | Rôle                                                                                                      | Défaut                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `VITE_SITE_URL`         | URL publique complète (canonical, `hreflang`, sitemap)                                                    | `https://www.studiob04.fr`   |
+| `VITE_NOINDEX`          | `true` : mode préprod (`noindex` sur toutes les pages, pas de sitemap)                                    | non défini                   |
 | `LINKEDIN_ACCESS_TOKEN` | Jeton d'accès LinkedIn, pour la page Actualités (voir ci-dessous). **Secret** : jamais de préfixe `VITE_` | non défini (page sans posts) |
-| `LINKEDIN_AUTHOR` | URN de la page LinkedIn (`urn:li:organization:123456`)                                            | non défini (page sans posts) |
+| `LINKEDIN_AUTHOR`       | URN de la page LinkedIn (`urn:li:organization:123456`)                                                    | non défini (page sans posts) |
 
-`BASE_PATH` n'a pas le préfixe `VITE_` car il est lu par `vite.config.ts` (Node) ; le code du site reçoit le résultat par `import.meta.env.BASE_URL`, exposé par `src/config.ts`.
+Sur Netlify, `netlify.toml` fixe `VITE_SITE_URL` (adresse du déploiement) et `VITE_NOINDEX` pour toutes les préprods ; les variables `LINKEDIN_*` se règlent par contexte dans Site configuration → Environment variables.
 
 ## Actualités (posts LinkedIn)
 
-Le site est statique : il n'y a aucun serveur au moment où un visiteur arrive. « Côté serveur » veut donc dire **au build** : `scripts/prerender.ts` appelle `render()` pour chaque adresse, et `src/entry/pageData.ts` lit alors les posts de la page LinkedIn (`getLinkedinPosts`, 50 posts au plus, une seule lecture par build pour le français et l'anglais). Les données sont écrites dans le HTML de la page Actualités, ce que lisent les moteurs de recherche, et recopiées en JSON dans une balise `<script id="page-data">` : le navigateur les relit avant l'hydratation, sinon il rendrait autre chose que le serveur. La page affiche les posts par 10, avec les boutons « Précédent » et « Suivant », le numéro de la page et « posts x à y sur z » ; la page courante n'est pas dans l'adresse, donc les moteurs ne voient que la première page. Quand on arrive sur la page depuis une autre page du site, sans rechargement, elle charge `data/linkedin-posts.json`, écrit à côté des pages par le build.
+Les posts viennent de l'API de LinkedIn, lue **par le serveur, à l'exécution** : jamais au build, jamais par le navigateur (le jeton est un secret, et LinkedIn refuse d'ailleurs les appels d'un navigateur, CORS).
 
-Les posts ne sont donc mis à jour qu'à chaque build : pour les rafraîchir, relancer le déploiement.
+- **Arrivée directe sur la page** (adresse saisie, rechargement, moteur de recherche) : `render()` (`src/server/render.tsx`) lit la première page de posts (10) et les écrit dans le HTML, ce que lisent les moteurs de recherche. Les mêmes données sont recopiées en JSON dans une balise `<script id="page-data">` : le navigateur les relit avant l'hydratation, sinon il rendrait autre chose que le serveur. La page courante n'est pas dans l'adresse : les moteurs ne voient que la première page.
+- **Pages suivantes, ou arrivée depuis une autre page du site** (sans rechargement) : le navigateur demande `/api/linkedin-posts?start=<rang>` au handler (`src/server/handler.ts`), qui répond avec ce que LinkedIn a répondu, tel quel. Le hook `useLinkedinPosts` (`src/pages/Blog`) garde les pages déjà chargées (« Précédent » ne redemande rien) et suit le lien `next` que LinkedIn donne dans `paging.links` plutôt que `start + count`, parce qu'une page peut avoir moins de posts que demandé. « Posts x à y sur z » vient de `paging.total`. Pendant le chargement, la page affichée reste en place ; un échec est annoncé (`role="alert"`) et le bouton « Suivant » réessaie. Après un changement de page, le focus va au premier post.
+- **L'API** : `GET /api/linkedin-posts?start=0&count=10`. `start` (0 à 1000) et `count` (1 à 50, 10 par défaut) sont validés : une valeur invalide donne **400** `{"error":"invalid-parameters"}` sans appeler LinkedIn. Posts illisibles (jeton absent ou refusé) : **503** `{"error":"unavailable"}`. Les erreurs ne sont jamais gardées par le CDN (`Cache-Control: no-store`) ; une réponse 200 l'est 5 minutes, comme une page.
+- **Mémoire du serveur** (`src/server/linkedinPosts.ts`) : une page lue est gardée 5 minutes (un échec, 1 minute), par `start` et `count`, 20 pages au plus. Elle protège le quota de LinkedIn (qui est celui du site, pas celui de chaque visiteur) et évite qu'une instance de la fonction qui dure garde les posts de son démarrage.
 
 **Ce que renvoie `getLinkedinPosts`** : les réponses de LinkedIn, **sans aucune conversion** (mêmes noms, mêmes valeurs : `commentary`, `createdAt` en millisecondes, `content`…). Un seul appel donne la liste des posts ; pour les compléter, le même appel en fait trois autres, en parallèle, sur les identifiants que les posts citent :
 
@@ -213,51 +227,46 @@ Les posts ne sont donc mis à jour qu'à chaque build : pour les rafraîchir, re
 | `videos` | `GET /rest/videos?ids=List(…)` | idem, par URN de vidéo : `thumbnail`, `duration` |
 | `socialMetadata` | `GET /rest/socialMetadata?ids=List(…)` | idem, par URN de post : `reactionSummaries`, `commentSummary` |
 
-Le code ne trie, ne renomme et ne supprime rien : pour afficher un post, un composant lit `post.content.media.id` (ou `multiImage.images[].id`, `article.thumbnail`) puis cherche cet URN dans `images.results` ou `videos.results`, et l'URN du post dans `socialMetadata.results`. Les URN d'images et de vidéos sont envoyés par lots de 20 et les réponses fusionnées.
+Le code ne trie, ne renomme et ne supprime rien : pour afficher un post, `LinkedinPost` (`src/components/LinkedinPost`) lit `post.content.media.id` (ou `multiImage.images[].id`, `article.thumbnail`) puis cherche cet URN dans `images.results` ou `videos.results`. Il affiche la première image (ou la vignette de la vidéo), la date (`publishedAt`, sinon `createdAt`, écrite en fuseau Europe/Paris pour que le serveur et le navigateur écrivent la même), le texte et un lien vers LinkedIn. Le texte passe par `getCommentaryText` (`src/linkedin/commentary.ts`), seule transformation, à l'affichage : LinkedIn écrit un hashtag `{hashtag|\#|Nom}`, une mention `@[Nom](urn:li:…)` et protège les caractères réservés par un `\` ; le lecteur voit `#Nom`, `Nom` et le caractère. **Cette syntaxe vient de la documentation de LinkedIn : à vérifier avec un vrai post.** Les URN d'images et de vidéos sont envoyés par lots de 20 et les réponses fusionnées.
 
-Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`images: null`…) : le build continue, un avertissement `Actualités : <Images|Vidéos|Réactions et commentaires> : …` est écrit et le reste est gardé. Seul l'échec de la liste des posts lève `LinkedinApiError` (`status`), et le build publie alors la page sans posts. Droits probablement nécessaires, **d'après la documentation de LinkedIn, à vérifier avec votre application** : `r_organization_social` pour la liste, `r_organization_social_feed` pour les réactions et commentaires, et les images ou vidéos peuvent demander un droit publicitaire ou d'écriture (`rw_ads`, `w_organization_social`) ; l'outil de génération de jetons ne propose que ce que l'application a le droit de demander.
+Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`images: null`…) : un avertissement `Actualités : <Images|Vidéos|Réactions et commentaires> : …` est écrit dans les journaux de la fonction et le reste est gardé. Seul l'échec de la liste des posts lève `LinkedinApiError` (`status`) : la page est alors rendue sans posts. Droits probablement nécessaires, **d'après la documentation de LinkedIn, à vérifier avec votre application** : `r_organization_social` pour la liste, `r_organization_social_feed` pour les réactions et commentaires, et les images ou vidéos peuvent demander un droit publicitaire ou d'écriture (`rw_ads`, `w_organization_social`) ; l'outil de génération de jetons ne propose que ce que l'application a le droit de demander.
 
-**Les images** : LinkedIn ne donne que des adresses temporaires et signées, qui cessent de fonctionner au bout de quelques jours. Au build, `src/entry/linkedinMedia.ts` télécharge donc chaque image (https, jpeg, png, gif, webp ou avif ; pas de SVG ; sans jeton) dans `dist/client/images/linkedin/` et remplace seulement `downloadUrl` (images) et `thumbnail` (vidéos) par `<BASE_URL>images/linkedin/<fichier>` : le reste de la réponse n'est pas touché. La copie est demandée par `scripts/prerender.ts`, qui renseigne `SITE_OUTPUT_DIR` (le dossier du site) avant le premier `render()` ; sans cette variable (serveur de dev, tests), les données gardent les adresses de LinkedIn, valables un temps. Une image qui ne peut pas être copiée perd son adresse (la page s'affiche sans elle) et un seul avertissement les nomme.
+**Les images** : LinkedIn ne donne que des adresses temporaires et signées. Elles sont lues à chaque lecture des posts (toutes les 5 minutes au plus) et le navigateur les charge aussitôt, il n'y a donc **aucune copie des images dans le site**. Une page gardée par le CDN jusqu'à 24 h en « périmé pendant la mise à jour » peut porter des adresses plus anciennes : à surveiller sur la préprod (si des images disparaissent, réduire `stale-while-revalidate` dans `CACHE_HEADERS`, `src/server/handler.ts`).
 
-**Le jeton** n'est jamais lu par le code du navigateur (LinkedIn refuse d'ailleurs ces appels, CORS) : il vient de l'environnement de Node pendant le build.
+**Le jeton** vient de l'environnement de Node, jamais de `import.meta.env` ni d'une variable `VITE_…` (elles seraient copiées dans le code du navigateur) ; il ne doit donc pas se retrouver dans le JavaScript du navigateur (à revérifier après un changement d'imports : `grep -l LINKEDIN_ACCESS_TOKEN dist/client/assets/*.js` ne doit rien trouver).
 
-- En local : copier `.env.example` en `.env.local` (ignoré par git), puis `npm run dev`, ou `npm run build` et `npm run preview`. Le build lit `.env.local` par `npm run prerender`. Le serveur de dev ne pré-rend rien : `scripts/pageDataPlugin.ts` (plugin Vite, actif pour `npm run dev` seulement) lit alors `LINKEDIN_*` dans `.env.local`, côté Node, et sert `data/linkedin-posts.json` à la page, avec les mêmes posts qu'au build. La page est rendue par le navigateur, sans HTML pré-rendu. Les posts sont lus au premier besoin, une fois par lancement : après avoir changé le jeton, relancer `npm run dev`.
-- Sur GitHub (préprod) : Settings → Secrets and variables → Actions : le secret `LINKEDIN_ACCESS_TOKEN` et la variable `LINKEDIN_AUTHOR`, lus par `deploy-preprod.yml`.
-- Jeton absent, expiré ou refusé : le build **ne s'arrête pas**. Il écrit un avertissement (`Actualités : …`) et génère la page sans posts, avec un lien vers la page LinkedIn. Si seuls les images, vidéos, réactions ou commentaires sont refusés, les posts sont publiés sans eux (avertissement par appel, voir ci-dessus).
-- Obtenir un jeton : créer une application sur <https://www.linkedin.com/developers/>, la rattacher à la page LinkedIn de l'entreprise, demander le produit « Community Management API » (LinkedIn le valide), puis générer un jeton avec le droit `r_organization_social` (et ceux que l'outil propose en plus, pour les réactions et les images) en tant qu'administrateur de la page (outil « OAuth token generator » du portail développeurs). Il dure 60 jours : le renouveler avant, sinon la page est publiée sans posts.
+- En local : `npm run dev` n'a pas de posts (pas de serveur Node). Pour les voir : `npm run build`, puis passer les variables au lancement, car `netlify dev` lit celles du site Netlify et pas `.env.local` : `LINKEDIN_ACCESS_TOKEN=… LINKEDIN_AUTHOR=urn:li:organization:… npx netlify dev --dir dist/client`.
+- Sur Netlify : Site configuration → Environment variables : `LINKEDIN_ACCESS_TOKEN` (cocher « Contains secret values ») et `LINKEDIN_AUTHOR`, par contexte (production, aperçus, branches).
+- Jeton absent, expiré ou refusé : le site **ne s'arrête pas**. Il écrit un avertissement (`Actualités : …`) et rend la page sans posts, avec un lien vers la page LinkedIn ; l'API répond 503.
+- Obtenir un jeton : créer une application sur <https://www.linkedin.com/developers/>, la rattacher à la page LinkedIn de l'entreprise, demander le produit « Community Management API » (LinkedIn le valide), puis générer un jeton avec le droit `r_organization_social` (et ceux que l'outil propose en plus, pour les réactions et les images) en tant qu'administrateur de la page (outil « OAuth token generator » du portail développeurs). Il dure 60 jours : le renouveler avant, sinon la page est rendue sans posts.
 
-## Préproduction (GitHub Pages)
+## Hébergement (Netlify)
 
-Chaque push sur `main` déploie le site sur GitHub Pages grâce à `.github/workflows/deploy-preprod.yml`. Il peut aussi être lancé à la main (Actions → « Déploiement préprod » → Run workflow).
+Un seul projet Netlify, relié au dépôt `StudioB04/Website`. `netlify.toml` fixe la commande de build, le dossier publié (`dist/client`) et le dossier de la fonction (`netlify/functions`). Chaque déploiement est pour l'instant une **préprod** : `VITE_NOINDEX=true` et `VITE_SITE_URL` = l'adresse du déploiement.
 
-Le workflow :
+**Réglages à faire dans Netlify :**
 
-1. installe les dépendances (`npm ci`) ;
-2. lance `npm run typecheck` et `npm run test:run` : un échec bloque le déploiement ;
-3. construit le site avec `VITE_SITE_URL` et `BASE_PATH` fournis par `actions/configure-pages`, et `VITE_NOINDEX=true` ;
-4. publie `dist/client`.
+1. créer le projet à partir du dépôt GitHub ;
+2. Site configuration → Build & deploy → Branches : activer les déploiements de branche (désactivés par défaut) ; les aperçus de pull request, eux, sont actifs ;
+3. Site configuration → Environment variables : `LINKEDIN_ACCESS_TOKEN` et `LINKEDIN_AUTHOR`, par contexte ;
+4. plus tard, au basculement de `www.studiob04.fr` : ajouter le domaine, et un contexte production dans `netlify.toml` avec `command = "npm run build"` (sans `VITE_NOINDEX` ni `VITE_SITE_URL`).
 
-**Réglage unique :** Settings → Pages → Source = « GitHub Actions » (déjà fait).
-
-**Adresse :** par défaut `https://studiob04.github.io/Website/` (l'adresse exacte s'affiche sur l'exécution du workflow, job `deploy`). Pour utiliser un domaine à soi (par exemple `preprod.studiob04.fr`) : créer un enregistrement DNS `CNAME` vers `studiob04.github.io`, puis saisir le domaine dans Settings → Pages → Custom domain (un fichier `CNAME` dans le dépôt est ignoré avec un workflow Actions), et relancer le workflow : `configure-pages` fournit alors l'URL du domaine et un chemin vide, sans modification du code.
-
-**Pas d'indexation :** toutes les pages portent `<meta name="robots" content="noindex" />`, aucun `sitemap.xml` n'est publié, et `robots.txt` n'interdit rien. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : le dépôt étant public, la préprod est lisible par quiconque connaît l'adresse (une préprod privée demande GitHub Enterprise Cloud). Ne pas y mettre de contenu confidentiel.
+**Pas d'indexation en préprod :** toutes les pages portent `<meta name="robots" content="noindex" />`, `sitemap.xml` répond 404, et `robots.txt` n'interdit rien. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : une préprod est lisible par quiconque connaît l'adresse (une protection par mot de passe dépend de l'offre Netlify). Ne pas y mettre de contenu confidentiel.
 
 **Tester le même rendu en local :**
 
 ```bash
-BASE_PATH=/Website VITE_SITE_URL=https://studiob04.github.io/Website VITE_NOINDEX=true npm run build
-BASE_PATH=/Website npm run preview   # http://localhost:4173/Website/
+VITE_SITE_URL=http://localhost:8888 VITE_NOINDEX=true npm run build
+npx netlify dev --dir dist/client   # http://localhost:8888
 ```
 
-## Hébergement (production)
+Si `netlify dev` répond 500 avec `--use-openssl-ca is not allowed in NODE_OPTIONS`, le lancer avec `env -u NODE_OPTIONS`. En local, le CLI remplace le HTML d'une 404 de la fonction par un « Not found » brut : le vérifier sur un déploiement Netlify.
 
-Servir le dossier `dist/client`. Configurer l'hébergeur pour renvoyer `404.html` avec le statut 404 pour les adresses inconnues. Cette page est en français uniquement, y compris pour une adresse inconnue sous `/en/`. La page d'erreur 500 n'existe pas en fichier : elle ne s'affiche que dans le navigateur, si le rendu d'une page échoue. Le choix de l'hébergeur de production n'est pas fait ; GitHub Pages ne sert que la préprod.
+**Cache :** une page, comme une réponse de `/api/linkedin-posts`, reste 5 minutes au CDN, puis est resservie périmée jusqu'à 24 h pendant qu'elle se met à jour ; un nouveau déploiement vide ce cache. **Limites de la fonction :** démarrage à froid pour le premier visiteur après une pause, et durée limitée (60 s pour une fonction synchrone d'après la documentation Netlify).
 
 ## Limites connues
 
 - **Icônes du design system :** elles s'affichent depuis la version 0.1.8 (`iconStart`, `iconEnd` et `external` sur `Link` et `Button`, composant `Icon`) : le composant écrit un `<svg>` en ligne. Avant (0.1.7 et plus ancien), il utilisait `<use href="data:…">`, que les navigateurs bloquent, et chaque page pré-rendue pesait environ 730 Ko. Ne pas revenir sous la 0.1.8.
 - **`clsx` :** `GlassBlock`, `MainLayout` et `MainNavigation` l'importent, mais il n'est pas dans le `package.json` du site : il arrive comme dépendance du design system (`@studio_b04/ds`). Un changement de cette dépendance côté design system casserait ces imports.
 - **Poids du JavaScript :** environ 720 Ko (200 Ko compressé en gzip), car le composant `Icon` du design system embarque toute la bibliothèque Lucide, même pour une seule icône. Chaque page pré-rendue ne pèse plus que quelques Ko de HTML.
-- **Page 404 :** une seule page `404.html` est générée, en français. Il n'y a pas de 404 anglaise pré-générée pour une adresse inconnue sous `/en/`. Le navigateur affiche bien la page en anglais, mais l'hydratation signale l'erreur React #418 dans la console (le HTML français ne correspond pas), puis refait le rendu côté client. GitHub Pages renvoie bien ce fichier avec le statut 404.
-- **Sous-dossier :** `npm run dev` et `npm run preview` ne répondent que sous `/Website/` quand `BASE_PATH=/Website` est défini (et `/Website` sans slash final n'y est pas redirigé, contrairement à GitHub Pages).
+- **Page 404 :** rendue par le serveur dans la langue de l'adresse (`/en/…` en anglais), avec le statut 404. La page d'erreur 500 des pages (`PageErrorBoundary`) ne s'affiche que dans le navigateur, si le rendu d'une page échoue ; côté serveur, une erreur de rendu donne un 500 en texte brut.

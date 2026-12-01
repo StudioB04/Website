@@ -2,9 +2,9 @@ import { act, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
+import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
 import App from "@/App";
-import { renderPageData, type PageData } from "@/data";
+import { renderPageData, type PageData } from "@/pageData";
 import { dictionaries } from "@/i18n";
 
 type ReactDomClient = typeof import("react-dom/client");
@@ -33,10 +33,10 @@ vi.mock("react-dom/client", async importOriginal => {
   };
 });
 
-// Le HTML que le pré-rendu écrit dans #root : même arbre que `render()` de entry/server.tsx.
-function prerendered(url: string, basename = "/", pageData?: PageData) {
+// Le HTML que le pré-rendu écrit dans #root : même arbre que `render()` de server/render.tsx.
+function prerendered(url: string, pageData?: PageData) {
   return renderToString(
-    <StaticRouter basename={basename} location={`${basename}${url.slice(1)}`}>
+    <StaticRouter location={url}>
       <App pageData={pageData} />
     </StaticRouter>,
   );
@@ -49,18 +49,14 @@ function openPage(path: string, html = "") {
   return document.getElementById("root") as HTMLElement;
 }
 
-// client.tsx démarre l'application dès son import : on le charge à neuf pour chaque scénario.
+// main.tsx démarre l'application dès son import : on le charge à neuf pour chaque scénario.
 async function runClient() {
   vi.resetModules();
   const { createRoot, hydrateRoot } = await import("react-dom/client");
   await act(async () => {
-    await import("./client");
+    await import("./main");
   });
   return { createRoot: vi.mocked(createRoot), hydrateRoot: vi.mocked(hydrateRoot) };
-}
-
-function internalHrefs(container: HTMLElement) {
-  return [...container.querySelectorAll("a[href]")].map(link => link.getAttribute("href") ?? "").filter(href => href.startsWith("/"));
 }
 
 beforeEach(() => {
@@ -72,13 +68,12 @@ afterEach(async () => {
     spy.roots.splice(0).forEach(root => root.unmount());
   });
   document.body.innerHTML = "";
-  vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-describe("entry/client", () => {
+describe("main", () => {
   it("renders the app from scratch when #root is empty (dev server)", async () => {
-    const container = openPage("/mentions-legales/");
+    const container = openPage("/legal/");
 
     const { createRoot, hydrateRoot } = await runClient();
 
@@ -88,7 +83,7 @@ describe("entry/client", () => {
   });
 
   it("hydrates the pre-rendered HTML in place when #root already has content", async () => {
-    const container = openPage("/mentions-legales/", prerendered("/mentions-legales/"));
+    const container = openPage("/legal/", prerendered("/legal/"));
     const heading = container.querySelector("h1");
 
     const { createRoot, hydrateRoot } = await runClient();
@@ -101,7 +96,7 @@ describe("entry/client", () => {
   });
 
   it("hydrates an English page without mismatch", async () => {
-    const container = openPage("/en/legal-notice/", prerendered("/en/legal-notice/"));
+    const container = openPage("/en/legal/", prerendered("/en/legal/"));
 
     const { hydrateRoot } = await runClient();
 
@@ -117,13 +112,13 @@ describe("entry/client", () => {
     ]);
 
     function openPageWithData(path: string, pageData: PageData) {
-      const container = openPage(path, prerendered(path, "/", pageData));
+      const container = openPage(path, prerendered(path, pageData));
       document.body.insertAdjacentHTML("beforeend", renderPageData(pageData));
       return container;
     }
 
     it("hydrates the news page with the posts of its data script, without mismatch", async () => {
-      const container = openPageWithData("/actualites/", { linkedinPosts });
+      const container = openPageWithData("/blog/", { linkedinPosts });
       const article = container.querySelector("article");
 
       const { hydrateRoot } = await runClient();
@@ -135,7 +130,7 @@ describe("entry/client", () => {
     });
 
     it("hydrates the news page without mismatch when the build could not read the posts", async () => {
-      const container = openPageWithData("/actualites/", { linkedinPosts: null });
+      const container = openPageWithData("/blog/", { linkedinPosts: null });
 
       await runClient();
 
@@ -144,47 +139,11 @@ describe("entry/client", () => {
     });
 
     it("hydrates the other pages, which have no data script, without mismatch", async () => {
-      openPage("/mentions-legales/", prerendered("/mentions-legales/"));
+      openPage("/legal/", prerendered("/legal/"));
 
       await runClient();
 
       expect(spy.recoverableErrors).toEqual([]);
-    });
-  });
-
-  describe("under a base path (GitHub Pages)", () => {
-    beforeEach(() => {
-      vi.stubEnv("BASE_URL", "/Website/");
-    });
-
-    it("uses BASE_URL as router basename to pick the page", async () => {
-      const container = openPage("/Website/en/legal-notice/");
-
-      await runClient();
-
-      expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.legal.heading);
-    });
-
-    it("prefixes every internal link with the base path", async () => {
-      // La page 404 est, pour l'instant, la seule à avoir un lien interne : l'en-tête et le pied de page sont provisoires.
-      const container = openPage("/Website/en/unknown/");
-
-      await runClient();
-
-      expect(internalHrefs(container).length).toBeGreaterThan(0);
-      expect(internalHrefs(container).every(href => href.startsWith("/Website/"))).toBe(true);
-    });
-
-    it("hydrates the pre-rendered HTML without mismatch", async () => {
-      const container = openPage("/Website/mentions-legales/", prerendered("/mentions-legales/", "/Website/"));
-      const heading = container.querySelector("h1");
-
-      const { createRoot, hydrateRoot } = await runClient();
-
-      expect(hydrateRoot).toHaveBeenCalledOnce();
-      expect(createRoot).not.toHaveBeenCalled();
-      expect(spy.recoverableErrors).toEqual([]);
-      expect(container.querySelector("h1")).toBe(heading);
     });
   });
 });

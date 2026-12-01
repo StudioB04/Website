@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
 import { toPageFiles, type PageFile } from "./pageFiles";
 
-// Toutes les pages, trouvées par Vite au build (aucune liste à tenir à la main). Les tests et le dossier réservé `Error` sont écartés ici ;
+// Toutes les pages, trouvées par Vite au build (aucune liste à tenir à la main). Les tests sont écartés ici ;
 // `toPageFiles` garde ensuite les seuls fichiers `<Dossier>/<Dossier>.tsx`.
-const components = import.meta.glob<ComponentType>(["/src/pages/**/*.tsx", "!/src/pages/**/*.test.tsx", "!/src/pages/Error/**"], {
+const components = import.meta.glob<ComponentType>(["/src/pages/**/*.tsx", "!/src/pages/**/*.test.tsx"], {
   eager: true,
   import: "default",
 });

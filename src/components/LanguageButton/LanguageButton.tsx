@@ -1,15 +1,14 @@
 import { useId } from "react";
-import { useHref, useLinkClickHandler, useLocation } from "react-router";
+import { useLinkClickHandler, useLocation } from "react-router";
 import { Button } from "@studio_b04/ds/uikit";
 import { localeNames, locales, useI18n, type Locale } from "@/i18n";
 import { findPage, getAlternates, getPath } from "@/router";
 
 function SwitchTo({ target, to }: { target: Locale; to: string }) {
-  const href = useHref(to);
   const handleClick = useLinkClickHandler<HTMLButtonElement & HTMLLinkElement>(to);
 
   return (
-    <Button href={href} onClick={handleClick} lang={target} hrefLang={target} label={localeNames[target]} iconStart="languages" shape="pill" size="sm" variant="neutral" />
+    <Button href={to} onClick={handleClick} lang={target} hrefLang={target} label={localeNames[target]} iconStart="languages" shape="pill" size="sm" variant="neutral" />
   );
 }
 

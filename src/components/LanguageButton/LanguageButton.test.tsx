@@ -10,9 +10,9 @@ function CurrentPath() {
   return <output>{useLocation().pathname}</output>;
 }
 
-function renderButton(pathname: string, locale: Locale, basename = "/") {
+function renderButton(pathname: string, locale: Locale) {
   return render(
-    <MemoryRouter basename={basename} initialEntries={[`${basename.replace(/\/$/, "")}${pathname}`]}>
+    <MemoryRouter initialEntries={[pathname]}>
       <I18nProvider locale={locale}>
         <LanguageButton />
         <CurrentPath />
@@ -58,12 +58,6 @@ describe("LanguageButton", () => {
     renderButton("/page-inconnue/", "fr");
 
     expect(screen.getByRole("link", { name: localeNames.en }).getAttribute("href")).toBe(getPath("home", "en"));
-  });
-
-  it("prefixes the href with the router basename", () => {
-    renderButton(getPath("legal", "fr"), "fr", "/Website/");
-
-    expect(screen.getByRole("link", { name: localeNames.en }).getAttribute("href")).toBe(`/Website${getPath("legal", "en")}`);
   });
 
   it("navigates client-side to the other language", () => {

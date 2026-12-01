@@ -8,11 +8,9 @@
   },
   "scripts": {
     "dev": "vite --host",
-    "build": "npm run build:client && npm run build:server && npm run prerender",
+    "build": "npm run build:client && npm run build:function",
     "build:client": "vite build --outDir dist/client",
-    "build:server": "vite build --ssr src/entry/server.tsx --outDir dist/server",
-    "prerender": "node --env-file-if-exists=.env.local scripts/prerender.ts",
-    "preview": "vite preview --outDir dist/client",
+    "build:function": "vite build --ssr src/server/site.ts --outDir netlify/functions && node -e \"fs.rmSync('dist/client/index.html')\"",
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit"

@@ -12,10 +12,10 @@ describe("head", () => {
     const head = renderHead("legal", "fr");
     expect(head).toContain("<title>Mentions légales | StudioB04</title>");
     expect(head).toContain('<meta name="description"');
-    expect(head).toContain(`<link rel="canonical" href="${SITE_URL}/mentions-legales/" />`);
-    expect(head).toContain(`hreflang="fr" href="${SITE_URL}/mentions-legales/"`);
-    expect(head).toContain(`hreflang="en" href="${SITE_URL}/en/legal-notice/"`);
-    expect(head).toContain(`hreflang="x-default" href="${SITE_URL}/mentions-legales/"`);
+    expect(head).toContain(`<link rel="canonical" href="${SITE_URL}/legal/" />`);
+    expect(head).toContain(`hreflang="fr" href="${SITE_URL}/legal/"`);
+    expect(head).toContain(`hreflang="en" href="${SITE_URL}/en/legal/"`);
+    expect(head).toContain(`hreflang="x-default" href="${SITE_URL}/legal/"`);
     expect(head).toContain('<meta property="og:locale" content="fr_FR" />');
   });
 

@@ -2,9 +2,9 @@ import { findMessage, translate, type Locale } from "@/i18n";
 import { HOME_ID } from "./pageFiles";
 import { getPageIds, getPath } from "./routes";
 
-export interface BreadcrumbEntry {
+interface BreadcrumbEntry {
   label: string;
-  /** Adresse de la page, sans le sous-dossier d'hébergement. Absente pour un dossier qui n'a pas de page à lui seul. */
+  /** Adresse de la page. Absente pour un dossier qui n'a pas de page à lui seul. */
   to?: string;
 }
 

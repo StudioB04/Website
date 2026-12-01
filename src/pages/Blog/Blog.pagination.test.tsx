@@ -1,28 +1,19 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
-import { PageDataProvider, type PageData } from "@/data";
+import { createLinkedinData, createLinkedinPage } from "@/linkedin/linkedinPost.fixture";
+import { PageDataProvider, type PageData } from "@/pageData";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
 
 // Ce fichier teste la pagination seule : le contenu d'un post est l'affaire de `LinkedinPost`, remplacé ici par son identifiant.
-vi.mock("@/components", async () => {
+vi.mock("@/components", async importOriginal => {
   const { createElement } = await import("react");
 
-  return { LinkedinPost: ({ data }: { data: { id: string } }) => createElement("span", null, data.id) };
+  return {
+    ...(await importOriginal<typeof import("@/components")>()),
+    LinkedinPost: ({ data }: { data: { id: string } }) => createElement("span", null, data.id),
+  };
 });
-
-function makePosts(count: number) {
-  return createLinkedinData(
-    Array.from({ length: count }, (_, index) =>
-      createLinkedinPost({
-        id: `post-${index + 1}`,
-        commentary: `Post ${index + 1}`,
-        createdAt: Date.UTC(2026, 10, 24 - index, 10, 30),
-      }),
-    ),
-  );
-}
 
 function renderBlog(data: PageData, locale: Locale = "fr") {
   return render(
@@ -34,14 +25,27 @@ function renderBlog(data: PageData, locale: Locale = "fr") {
   );
 }
 
+/** Le serveur : une page de 10 posts sur `total`, au rang demandé. */
+function serve(total: number) {
+  fetchMock.mockImplementation(
+    async input => new Response(JSON.stringify(createLinkedinPage(Number(new URL(String(input), "https://example.com").searchParams.get("start")), 10, total))),
+  );
+}
+
 const fetchMock = vi.fn<typeof fetch>();
 const messages = dictionaries.fr.pages.blog.pagination;
 const items = () => within(screen.getByRole("list")).getAllByRole("listitem");
 const ids = () => items().map(item => item.textContent);
-const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => `post-${from + index}`);
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => `urn:li:share:${from + index}`);
 const previous = () => screen.getByRole("button", { name: messages.previous }) as HTMLButtonElement;
 const next = () => screen.getByRole("button", { name: messages.next }) as HTMLButtonElement;
 const navigation = () => screen.getByRole("navigation", { name: messages.label });
+
+/** Un clic sur Suivant, et la page suivante affichée une fois arrivée. */
+async function clickNext(firstOfNextPage: string) {
+  fireEvent.click(next());
+  await waitFor(() => expect(items()[0].textContent).toBe(firstOfNextPage));
+}
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -54,7 +58,7 @@ afterEach(() => {
 
 describe("Blog page pagination", () => {
   it("shows ten posts per page, and no navigation when they all fit on the first page", () => {
-    renderBlog({ linkedinPosts: makePosts(10) });
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 10) });
 
     expect(ids()).toEqual(range(1, 10));
     expect(screen.queryByRole("navigation", { name: messages.label })).toBeNull();
@@ -62,7 +66,7 @@ describe("Blog page pagination", () => {
   });
 
   it("starts on the first page, with the page number and the posts shown out of the total", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
     expect(ids()).toEqual(range(1, 10));
     expect(within(navigation()).getByText("Page 1 sur 3")).toBeDefined();
@@ -70,16 +74,17 @@ describe("Blog page pagination", () => {
   });
 
   it("disables the previous button on the first page", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
     expect(previous().disabled).toBe(true);
     expect(next().disabled).toBe(false);
   });
 
-  it("shows the next ten posts at each click on the next button, down to the last page", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
+  it("asks the API for the next ten posts at each click on the next button, down to the last page", async () => {
+    serve(25);
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
-    fireEvent.click(next());
+    await clickNext("urn:li:share:11");
 
     expect(ids()).toEqual(range(11, 20));
     expect(within(navigation()).getByText("Page 2 sur 3")).toBeDefined();
@@ -87,27 +92,30 @@ describe("Blog page pagination", () => {
     expect(previous().disabled).toBe(false);
     expect(next().disabled).toBe(false);
 
-    fireEvent.click(next());
+    await clickNext("urn:li:share:21");
 
     expect(ids()).toEqual(range(21, 25));
     expect(within(navigation()).getByText("Page 3 sur 3")).toBeDefined();
     expect(within(navigation()).getByText("Posts 21 à 25 sur 25")).toBeDefined();
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(["/api/linkedin-posts?start=10", "/api/linkedin-posts?start=20"]);
   });
 
-  it("disables the next button on the last page", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
+  it("disables the next button on the last page", async () => {
+    serve(25);
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
-    fireEvent.click(next());
-    fireEvent.click(next());
+    await clickNext("urn:li:share:11");
+    await clickNext("urn:li:share:21");
 
     expect(next().disabled).toBe(true);
     expect(previous().disabled).toBe(false);
   });
 
-  it("goes back to the previous posts with the previous button", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
-    fireEvent.click(next());
-    fireEvent.click(next());
+  it("goes back to the previous posts with the previous button, without asking for them again", async () => {
+    serve(25);
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
+    await clickNext("urn:li:share:11");
+    await clickNext("urn:li:share:21");
 
     fireEvent.click(previous());
     expect(ids()).toEqual(range(11, 20));
@@ -115,57 +123,107 @@ describe("Blog page pagination", () => {
     fireEvent.click(previous());
     expect(ids()).toEqual(range(1, 10));
     expect(previous().disabled).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("says which post it is when the last page has only one", () => {
-    renderBlog({ linkedinPosts: makePosts(21) });
+  it("says which post it is when the last page has only one", async () => {
+    serve(21);
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 21) });
 
-    fireEvent.click(next());
-    fireEvent.click(next());
+    await clickNext("urn:li:share:11");
+    await clickNext("urn:li:share:21");
 
-    expect(ids()).toEqual(["post-21"]);
+    expect(ids()).toEqual(["urn:li:share:21"]);
     expect(within(navigation()).getByText("Page 3 sur 3")).toBeDefined();
     expect(within(navigation()).getByText("Post 21 sur 21")).toBeDefined();
   });
 
   it("is a navigation landmark with a name, made of two buttons", () => {
-    renderBlog({ linkedinPosts: makePosts(25) });
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
     expect(within(navigation()).getAllByRole("button")).toHaveLength(2);
   });
 
+  describe("while a page loads", () => {
+    it("keeps the posts, says that the news are loading, and shows the new page when it arrives", async () => {
+      let answer: (response: Response) => void = () => {};
+      fetchMock.mockReturnValue(new Promise<Response>(resolve => (answer = resolve)));
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
+
+      fireEvent.click(next());
+
+      expect(ids()).toEqual(range(1, 10));
+      expect(screen.getByRole("status").textContent).toBe(dictionaries.fr.pages.blog.loading);
+      expect(screen.getByRole("list").getAttribute("aria-busy")).toBe("true");
+
+      answer(new Response(JSON.stringify(createLinkedinPage(10, 10, 25))));
+
+      await waitFor(() => expect(ids()).toEqual(range(11, 20)));
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("list").getAttribute("aria-busy")).toBe("false");
+    });
+
+    it("tells that the next posts could not be loaded, stays on the page, and shows them at the next click", async () => {
+      fetchMock.mockResolvedValueOnce(new Response("", { status: 502 }));
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
+
+      fireEvent.click(next());
+
+      expect((await screen.findByRole("alert")).textContent).toBe(messages.error);
+      expect(ids()).toEqual(range(1, 10));
+
+      serve(25);
+      await clickNext("urn:li:share:11");
+
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
   describe("focus", () => {
     it("does not move on the first display", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
       expect(document.activeElement).toBe(document.body);
     });
 
-    it("goes to the first post of the new page, so that the keyboard does not stay under posts that are gone", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
+    it("goes to the first post of the new page, so that the keyboard does not stay under posts that are gone", async () => {
+      serve(25);
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
-      fireEvent.click(next());
+      await clickNext("urn:li:share:11");
       expect(document.activeElement).toBe(items()[0]);
-      expect(document.activeElement?.textContent).toBe("post-11");
+      expect(document.activeElement?.textContent).toBe("urn:li:share:11");
 
-      fireEvent.click(next());
+      await clickNext("urn:li:share:21");
       expect(document.activeElement).toBe(items()[0]);
-      expect(document.activeElement?.textContent).toBe("post-21");
+      expect(document.activeElement?.textContent).toBe("urn:li:share:21");
 
       fireEvent.click(previous());
       expect(document.activeElement).toBe(items()[0]);
-      expect(document.activeElement?.textContent).toBe("post-11");
+      expect(document.activeElement?.textContent).toBe("urn:li:share:11");
+    });
+
+    it("does not move when the next page fails to load", async () => {
+      fetchMock.mockResolvedValueOnce(new Response("", { status: 502 }));
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
+      next().focus();
+
+      fireEvent.click(next());
+      await screen.findByRole("alert");
+
+      expect(document.activeElement).toBe(next());
     });
 
     it("can receive it without being a stop of the tab key", () => {
-      renderBlog({ linkedinPosts: makePosts(25) });
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
       expect(items()[0].getAttribute("tabindex")).toBe("-1");
+      expect(items()[1].hasAttribute("tabindex")).toBe(false);
     });
   });
 
   it("is written in the language of the page", () => {
-    renderBlog({ linkedinPosts: makePosts(25) }, "en");
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) }, "en");
 
     const english = dictionaries.en.pages.blog.pagination;
 
@@ -175,15 +233,15 @@ describe("Blog page pagination", () => {
     expect(screen.getByRole("button", { name: english.next })).toBeDefined();
   });
 
-  it("paginates the posts loaded from the JSON file of the build, after an arrival from another page", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify(makePosts(12))));
+  it("paginates the posts asked to the API, after an arrival from another page", async () => {
+    serve(12);
 
     renderBlog({});
 
     expect(await screen.findByRole("list")).toBeDefined();
     expect(ids()).toEqual(range(1, 10));
 
-    fireEvent.click(next());
+    await clickNext("urn:li:share:11");
 
     expect(ids()).toEqual(range(11, 12));
     expect(within(navigation()).getByText("Posts 11 à 12 sur 12")).toBeDefined();

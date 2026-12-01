@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { HOME_ID, lowerFirst, parsePageFile, resolveSlugs, toKebabCase, toPageFiles } from "./pageFiles";
+import { lowerFirst, parsePageFile, toKebabCase, toPageFiles } from "./pageFiles";
 
 describe("parsePageFile", () => {
   it("reads a page and gives it the id of its folders", () => {
-    expect(parsePageFile("/src/pages/Legal/Legal.tsx")).toEqual({ file: "/src/pages/Legal/Legal.tsx", segments: ["legal"], id: "legal" });
+    expect(parsePageFile("/src/pages/Legal/Legal.tsx")).toEqual({ file: "/src/pages/Legal/Legal.tsx", segments: ["legal"], id: "legal", slug: "legal" });
     expect(parsePageFile("/src/pages/TradeShows/TradeShows.tsx")?.id).toBe("tradeShows");
   });
 
@@ -12,6 +12,7 @@ describe("parsePageFile", () => {
       file: "/src/pages/Print/Global/Global.tsx",
       segments: ["print", "global"],
       id: "print.global",
+      slug: "print/global",
     });
     expect(parsePageFile("/src/pages/A/B/C/C.tsx")?.id).toBe("a.b.c");
   });
@@ -24,14 +25,8 @@ describe("parsePageFile", () => {
     ["the index of the pages", "/src/pages/index.ts"],
     ["a file straight in the pages folder", "/src/pages/Legal.tsx"],
     ["a file outside of the pages", "/src/components/Legal/Legal.tsx"],
-    ["the reserved error page", "/src/pages/Error/Error.tsx"],
-    ["a folder inside the reserved folder", "/src/pages/Error/Details/Details.tsx"],
   ])("ignores %s", (_, file) => {
     expect(parsePageFile(file)).toBeNull();
-  });
-
-  it("only reserves the Error folder at the top level", () => {
-    expect(parsePageFile("/src/pages/Print/Error/Error.tsx")?.id).toBe("print.error");
   });
 });
 
@@ -43,7 +38,6 @@ describe("toPageFiles", () => {
     "/src/pages/Legal/Legal.test.tsx",
     "/src/pages/Home/Home.tsx",
     "/src/pages/About/About.tsx",
-    "/src/pages/Error/Error.tsx",
     "/src/pages/TradeShows/TradeShows.tsx",
     "/src/pages/TradeShows/Helper.tsx",
   ];
@@ -80,30 +74,19 @@ describe("naming", () => {
   });
 });
 
-describe("resolveSlugs", () => {
-  const slugs: Record<string, string> = { print: "imprimerie", "print.global": "global-fr" };
-  const lookup = (key: string) => slugs[key];
-
-  it("uses the slug of each folder", () => {
-    expect(resolveSlugs(["print", "global"], lookup)).toEqual(["imprimerie", "global-fr"]);
-    expect(resolveSlugs(["print"], lookup)).toEqual(["imprimerie"]);
+describe("slug of a page", () => {
+  it("is one kebab-case element per folder", () => {
+    expect(parsePageFile("/src/pages/Print/Print.tsx")?.slug).toBe("print");
+    expect(parsePageFile("/src/pages/Print/Global/Global.tsx")?.slug).toBe("print/global");
+    expect(parsePageFile("/src/pages/TradeShows/TradeShows.tsx")?.slug).toBe("trade-shows");
+    expect(parsePageFile("/src/pages/Print/TradeShows/TradeShows.tsx")?.slug).toBe("print/trade-shows");
   });
 
-  it("falls back to the kebab-case folder name when a slug is missing", () => {
-    expect(resolveSlugs(["tradeShows"], lookup)).toEqual(["trade-shows"]);
-    expect(resolveSlugs(["print", "tradeShows"], lookup)).toEqual(["imprimerie", "trade-shows"]);
-    expect(resolveSlugs(["print", "global"], key => (key === "print" ? "imprimerie" : undefined))).toEqual(["imprimerie", "global"]);
+  it("is empty for the home page", () => {
+    expect(parsePageFile("/src/pages/Home/Home.tsx")?.slug).toBe("");
   });
 
-  it("treats an empty slug as a missing one", () => {
-    expect(resolveSlugs(["legal"], () => "")).toEqual(["legal"]);
-  });
-
-  it("gives the home page no address, whatever the dictionary says", () => {
-    expect(resolveSlugs([HOME_ID], () => "accueil")).toEqual([]);
-  });
-
-  it("only treats the top-level home page as the index", () => {
-    expect(resolveSlugs(["print", HOME_ID], () => undefined)).toEqual(["print", "home"]);
+  it("only makes the top-level home page the index", () => {
+    expect(parsePageFile("/src/pages/Print/Home/Home.tsx")?.slug).toBe("print/home");
   });
 });

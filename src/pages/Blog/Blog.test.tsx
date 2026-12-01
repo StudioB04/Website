@@ -1,21 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/api/Linkedin/linkedinPost.fixture";
-import { PageDataProvider, type PageData } from "@/data";
+import { createLinkedinData, createLinkedinPage } from "@/linkedin/linkedinPost.fixture";
+import { PageDataProvider, type PageData } from "@/pageData";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
-
-function makePosts(count: number) {
-  return createLinkedinData(
-    Array.from({ length: count }, (_, index) =>
-      createLinkedinPost({
-        id: `urn:li:share:${index + 1}`,
-        commentary: `Post ${index + 1}\nsur deux lignes`,
-        createdAt: Date.UTC(2026, 10, 24 - index, 10, 30),
-      }),
-    ),
-  );
-}
 
 function renderBlog(data: PageData, locale: Locale = "fr") {
   return render(
@@ -41,7 +29,7 @@ afterEach(() => {
 
 describe("Blog page", () => {
   it("has a focusable level 1 heading, as the focus goes there after a navigation", () => {
-    renderBlog({ linkedinPosts: makePosts(1) });
+    renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 1) });
 
     const heading = screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.blog.title });
 
@@ -50,38 +38,40 @@ describe("Blog page", () => {
 
   describe("posts", () => {
     it("shows the date, the text and a link to LinkedIn for each post, most recent first", () => {
-      renderBlog({ linkedinPosts: makePosts(2) });
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 2) });
 
       const [first, second] = articles();
 
-      expect(within(first).getByText("Mardi 24 Novembre 2026").getAttribute("datetime")).toBe("2026-11-24T10:30:00.000Z");
-      expect(within(second).getByText("Lundi 23 Novembre 2026")).toBeDefined();
+      expect(within(first).getByText("24 novembre 2026").getAttribute("datetime")).toBe("2026-11-24T10:30:00.000Z");
+      expect(within(second).getByText("23 novembre 2026")).toBeDefined();
       expect(first.textContent).toContain("Post 1");
       expect(second.textContent).toContain("Post 2");
-      expect(first.querySelector("p.whitespace-pre-line")?.textContent).toBe("Post 1\nsur deux lignes");
+      expect(within(first).getByRole("link", { name: "Lire sur LinkedIn : post du 24 novembre 2026" }).getAttribute("href")).toBe(
+        "https://www.linkedin.com/feed/update/urn:li:share:1/",
+      );
     });
 
-    it("opens each post on LinkedIn in a new tab, with a link name that tells the posts apart", () => {
-      renderBlog({ linkedinPosts: makePosts(2) });
+    it("shows the images that LinkedIn answered besides the posts", () => {
+      const data = createLinkedinPage(0, 10, 1, {
+        images: { results: { "urn:li:image:A": { downloadUrl: "https://media.example.com/a.jpg" } }, statuses: {}, errors: {} },
+      });
+      data.posts.elements[0].content = { media: { id: "urn:li:image:A", altText: "Le stand" } };
 
-      const link = within(articles()[0]).getByRole("link", { name: "Lire sur LinkedIn : post du Mardi 24 Novembre 2026" });
+      renderBlog({ linkedinPosts: data });
 
-      expect(link.getAttribute("href")).toBe("https://www.linkedin.com/feed/update/urn:li:share:1/");
-      expect(link.getAttribute("target")).toBe("_blank");
-      expect(link.getAttribute("rel")).toContain("noopener");
-      expect(link.textContent).toContain(dictionaries.fr.pages.blog.read);
+      expect(within(articles()[0]).getByRole("img", { name: "Le stand" }).getAttribute("src")).toBe("https://media.example.com/a.jpg");
     });
 
     it("is written in the language of the page", () => {
-      renderBlog({ linkedinPosts: makePosts(1) }, "en");
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 1) }, "en");
 
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.blog.title);
-      expect(within(articles()[0]).getByText("Tuesday, November 24, 2026")).toBeDefined();
-      expect(within(articles()[0]).getByRole("link", { name: "Read on LinkedIn: post from Tuesday, November 24, 2026" })).toBeDefined();
+      expect(within(articles()[0]).getByText("November 24, 2026")).toBeDefined();
+      expect(within(articles()[0]).getByRole("link", { name: "Read on LinkedIn: post from November 24, 2026" })).toBeDefined();
     });
 
     it("lists the posts in an ordered list", () => {
-      renderBlog({ linkedinPosts: makePosts(3) });
+      renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 3) });
 
       expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
     });
@@ -89,7 +79,7 @@ describe("Blog page", () => {
 
   describe("without posts", () => {
     it.each([
-      { name: "the build could not read the posts", data: { linkedinPosts: null } },
+      { name: "the server could not read the posts", data: { linkedinPosts: null } },
       { name: "there is no post", data: { linkedinPosts: createLinkedinData([]) } },
     ])("says so and points to the LinkedIn page when $name", ({ data }) => {
       renderBlog(data);
@@ -102,7 +92,7 @@ describe("Blog page", () => {
       expect(screen.queryByRole("button")).toBeNull();
     });
 
-    it("says that the posts are loading while the file of the build is asked, without telling that there is no post", () => {
+    it("says that the posts are loading while the API is asked, without telling that there is no post", () => {
       fetchMock.mockReturnValue(new Promise(() => {}));
 
       renderBlog({});
@@ -110,16 +100,26 @@ describe("Blog page", () => {
       expect(screen.getByRole("status").textContent).toBe(dictionaries.fr.pages.blog.loading);
       expect(screen.queryByText(dictionaries.fr.pages.blog.empty)).toBeNull();
     });
+
+    it("says that there is no news when the API cannot give the posts", async () => {
+      fetchMock.mockResolvedValue(new Response('{"error":"unavailable"}', { status: 503 }));
+
+      renderBlog({});
+
+      expect(await screen.findByText(dictionaries.fr.pages.blog.empty)).toBeDefined();
+      expect(screen.queryByRole("status")).toBeNull();
+    });
   });
 
   describe("arrival from another page", () => {
-    it("shows the posts of the JSON file once loaded", async () => {
-      fetchMock.mockResolvedValue(new Response(JSON.stringify(makePosts(12))));
+    it("shows the posts that the API gave once loaded", async () => {
+      fetchMock.mockResolvedValue(new Response(JSON.stringify(createLinkedinPage(0, 10, 12))));
 
       renderBlog({});
 
       expect(await screen.findAllByRole("article")).toHaveLength(10);
       expect(screen.queryByRole("status")).toBeNull();
+      expect(String(fetchMock.mock.calls[0][0])).toBe("/api/linkedin-posts?start=0");
     });
   });
 });

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Button } from "@studio_b04/ds/uikit";
 import { useI18n } from "@/i18n";
-import { themes, useTheme, type Theme } from "@/theme";
+import { themes, useTheme, type Theme } from "./useTheme";
 
 const icons: Record<Theme, string> = { light: "sun", dark: "moon", system: "monitor" };
 

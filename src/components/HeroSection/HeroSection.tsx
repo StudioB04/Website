@@ -26,7 +26,7 @@ export default function HeroSection() {
             </div>
           </div>
 
-          <img src={`${import.meta.env.BASE_URL}images/moi.png`} alt="" className="translate-y-lg shrink-0" />
+          <img src="/images/moi.png" alt="" className="translate-y-lg shrink-0" />
         </div>
       </GlassBlock>
     </div>

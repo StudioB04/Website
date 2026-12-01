@@ -1,38 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { locales, translate, type MessageKey } from "@/i18n";
-import { findPage, getAllRoutes, getAlternates, getLocaleFromPath, getPageIds, getPages, getPath, getSlug } from "@/router";
+import { findPage, getAllRoutes, getAlternates, getLocaleFromPath, getPageIds, getPages, getPath } from "@/router";
 
 describe("routes", () => {
   it("puts the default locale at the root and prefixes the others", () => {
     expect(getPath("home", "fr")).toBe("/");
     expect(getPath("home", "en")).toBe("/en/");
-    expect(getPath("legal", "fr")).toBe("/mentions-legales/");
-    expect(getPath("legal", "en")).toBe("/en/legal-notice/");
+    expect(getPath("legal", "fr")).toBe("/legal/");
+    expect(getPath("legal", "en")).toBe("/en/legal/");
   });
 
-  it("translates the address of a page in each locale", () => {
-    expect(getSlug("legal", "fr")).toBe("mentions-legales");
-    expect(getSlug("legal", "en")).toBe("legal-notice");
-    expect(getSlug("home", "fr")).toBe("");
+  it("gives a page the same address in every locale: only the prefix changes", () => {
+    for (const pageId of getPageIds()) {
+      expect(getPath(pageId, "en")).toBe(`/en${getPath(pageId, "fr")}`);
+    }
+  });
+
+  it("refuses an id that is not a page", () => {
+    expect(() => getPath("unknown", "fr")).toThrow(/Aucune page « unknown »/);
   });
 
   it("returns the alternate path of a page in every locale", () => {
-    expect(getAlternates("legal")).toEqual({ fr: "/mentions-legales/", en: "/en/legal-notice/" });
+    expect(getAlternates("legal")).toEqual({ fr: "/legal/", en: "/en/legal/" });
     expect(getAlternates("home")).toEqual({ fr: "/", en: "/en/" });
   });
 
   it("finds a page from its path, with or without trailing slash", () => {
     expect(findPage("/")).toEqual({ pageId: "home", locale: "fr" });
     expect(findPage("/en")).toEqual({ pageId: "home", locale: "en" });
-    expect(findPage("/en/legal-notice/")).toEqual({ pageId: "legal", locale: "en" });
-    expect(findPage("/mentions-legales")).toEqual({ pageId: "legal", locale: "fr" });
+    expect(findPage("/en/legal/")).toEqual({ pageId: "legal", locale: "en" });
+    expect(findPage("/legal")).toEqual({ pageId: "legal", locale: "fr" });
     expect(findPage("/unknown/")).toBeNull();
-    expect(findPage("/fr/mentions-legales/")).toBeNull();
-  });
-
-  it("does not serve the address of one language under the other", () => {
-    expect(findPage("/legal-notice/")).toBeNull();
-    expect(findPage("/en/mentions-legales/")).toBeNull();
+    expect(findPage("/fr/legal/")).toBeNull();
   });
 
   it("generates one route per page and per locale, all different", () => {
@@ -46,7 +45,7 @@ describe("routes", () => {
     expect(getLocaleFromPath("/en/whatever")).toBe("en");
     expect(getLocaleFromPath("/de/")).toBe("fr");
     expect(getLocaleFromPath("/")).toBe("fr");
-    expect(getLocaleFromPath("/mentions-legales/")).toBe("fr");
+    expect(getLocaleFromPath("/legal/")).toBe("fr");
   });
 });
 
@@ -77,19 +76,17 @@ describe("pages found in src/pages", () => {
   });
 
   it("never uses a locale code as the first part of an address (it would clash with a prefix)", () => {
-    for (const locale of locales) {
-      for (const pageId of getPageIds()) {
-        expect(locales as readonly string[]).not.toContain(getSlug(pageId, locale).split("/")[0]);
-      }
+    for (const { slug } of getPages()) {
+      expect(locales as readonly string[]).not.toContain(slug.split("/")[0]);
     }
   });
 
-  it("gives every page a different address in each locale, and only the home page an empty one", () => {
-    for (const locale of locales) {
-      const slugs = getPageIds().map(pageId => getSlug(pageId, locale));
+  it("gives every page a different address, and only the home page an empty one", () => {
+    const slugs = getPages().map(({ slug }) => slug);
 
-      expect(new Set(slugs).size).toBe(slugs.length);
-      expect(getPageIds().filter(pageId => getSlug(pageId, locale) === "")).toEqual(["home"]);
-    }
+    expect(new Set(slugs).size).toBe(slugs.length);
+    const withoutAddress = getPages().filter(({ slug }) => slug === "");
+
+    expect(withoutAddress.map(({ id }) => id)).toEqual(["home"]);
   });
 });

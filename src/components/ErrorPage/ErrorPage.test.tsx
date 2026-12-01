@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import ErrorPage, { type ErrorStatus } from "./Error";
+import ErrorPage, { type ErrorStatus } from "./ErrorPage";
 import { I18nProvider, translate, type Locale } from "@/i18n";
 
 function renderError(locale: Locale, status?: ErrorStatus) {

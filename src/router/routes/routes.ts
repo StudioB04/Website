@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
-import { defaultLocale, findMessage, isLocale, locales, type Locale } from "@/i18n";
-import { resolveSlugs } from "./pageFiles";
+import { defaultLocale, isLocale, locales, type Locale } from "@/i18n";
 import { getPageModules } from "./pageModules";
 
 /**
@@ -10,6 +9,8 @@ import { getPageModules } from "./pageModules";
 
 export interface Page {
   id: string;
+  /** Adresse de la page, la même dans toutes les langues, sans préfixe de langue ni slash de bord (`print/global`). Vide pour l'accueil. */
+  slug: string;
   Component: ComponentType;
 }
 
@@ -17,7 +18,7 @@ let pages: Page[] | undefined;
 
 /** Les pages du site, trouvées dans `src/pages` : l'accueil d'abord, puis par ordre alphabétique. */
 export function getPages(): Page[] {
-  pages ??= getPageModules().map(({ id, Component }) => ({ id: id as string, Component }));
+  pages ??= getPageModules().map(({ id, slug, Component }) => ({ id, slug, Component }));
   return pages;
 }
 
@@ -25,15 +26,17 @@ export function getPageIds(): string[] {
   return getPages().map(page => page.id);
 }
 
-/** Adresse traduite d'une page, sans préfixe de langue ni slash de bord (vide pour l'accueil) : `imprimerie/global`. */
-export function getSlug(pageId: string, locale: Locale): string {
-  return resolveSlugs(pageId.split("."), key => findMessage(locale, `pages.${key}.slug`)).join("/");
+function toPath(slug: string, locale: Locale): string {
+  const prefix = locale === defaultLocale ? "" : `/${locale}`;
+  return slug ? `${prefix}/${slug}/` : `${prefix}/`;
 }
 
+/** Adresse complète d'une page dans une langue : `/print/global/` en français, `/en/print/global/` en anglais. Un identifiant sans page est une erreur. */
 export function getPath(pageId: string, locale: Locale): string {
-  const prefix = locale === defaultLocale ? "" : `/${locale}`;
-  const slug = getSlug(pageId, locale);
-  return slug ? `${prefix}/${slug}/` : `${prefix}/`;
+  const page = getPages().find(({ id }) => id === pageId);
+  if (!page) throw new Error(`Aucune page « ${pageId} » dans src/pages.`);
+
+  return toPath(page.slug, locale);
 }
 
 export function getAlternates(pageId: string): Record<Locale, string> {
@@ -52,12 +55,12 @@ export function getLocaleFromPath(pathname: string): Locale {
 export function findPage(pathname: string): { pageId: string; locale: Locale } | null {
   const locale = getLocaleFromPath(pathname);
   const target = normalize(pathname);
-  const pageId = getPageIds().find(id => getPath(id, locale) === target);
-  return pageId ? { pageId, locale } : null;
+  const page = getPages().find(({ slug }) => toPath(slug, locale) === target);
+  return page ? { pageId: page.id, locale } : null;
 }
 
 /**
- * Vrai si `pathname` (celui de `useLocation()`, sans le sous-dossier d'hébergement) est l'adresse de la page `pageId`, dans la langue de
+ * Vrai si `pathname` (celui de `useLocation()`) est l'adresse de la page `pageId`, dans la langue de
  * l'adresse : pour `aria-current="page"` sur le lien d'un menu. Une page mère n'est pas courante quand une de ses pages filles est affichée,
  * et aucune page ne l'est sur une adresse inconnue.
  */
@@ -67,5 +70,5 @@ export function isCurrentPage(pageId: string, pathname: string): boolean {
 
 /** Toutes les adresses du site (une par page et par langue), pour le pré-rendu et le sitemap. */
 export function getAllRoutes(): { pageId: string; locale: Locale; path: string }[] {
-  return locales.flatMap(locale => getPageIds().map(pageId => ({ pageId, locale, path: getPath(pageId, locale) })));
+  return locales.flatMap(locale => getPages().map(({ id, slug }) => ({ pageId: id, locale, path: toPath(slug, locale) })));
 }

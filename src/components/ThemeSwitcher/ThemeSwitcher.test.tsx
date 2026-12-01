@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { I18nProvider, locales, translate } from "@/i18n";
-import { THEME_STORAGE_KEY, themes } from "@/theme";
+import { THEME_STORAGE_KEY, themes } from "./useTheme";
 
 beforeEach(() => {
   localStorage.clear();

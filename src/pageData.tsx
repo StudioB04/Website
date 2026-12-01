@@ -1,10 +1,10 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
-import type { LinkedinData } from "@/api";
+import type { LinkedinData } from "@/linkedin";
 
-/** Les données lues pendant le build, avec lesquelles une page est pré-rendue puis hydratée. */
+/** Les données que le serveur a lues pour rendre une page : le navigateur les relit avant l'hydratation, pour rendre exactement la même page. */
 export interface PageData {
-  /** Les posts LinkedIn : `null` quand le build n'a pas pu les lire, absent quand la page d'arrivée n'est pas Actualités. */
+  /** La première page de posts LinkedIn : `null` quand le serveur n'a pas pu la lire, absente quand la page d'arrivée n'est pas Actualités. */
   linkedinPosts?: LinkedinData | null;
 }
 
@@ -33,8 +33,8 @@ export function renderPageData(data: PageData): string {
   return `<script type="application/json" id="${PAGE_DATA_ID}">${json}</script>`;
 }
 
-// Les données du HTML pré-rendu, à lire avant l'hydratation : le navigateur doit rendre exactement ce que le serveur a rendu.
-// Sans balise, ou avec une balise illisible (serveur de dev, page vue sans le build), la page n'a pas de données.
+// Les données du HTML rendu par le serveur, à lire avant l'hydratation : le navigateur doit rendre exactement ce que le serveur a rendu.
+// Sans balise, ou avec une balise illisible (serveur de dev, qui ne rend rien), la page n'a pas de données.
 export function readPageData(doc: Document = document): PageData {
   const text = doc.getElementById(PAGE_DATA_ID)?.textContent;
   if (!text) return {};
