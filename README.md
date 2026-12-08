@@ -29,8 +29,10 @@ Le site est alors sur http://localhost:5173, et aussi sur le réseau local (`vit
 | `npm test`                          | Tests unitaires en mode watch (Vitest)                                        |
 | `npm run test:run`                  | Tests unitaires, une seule exécution                                          |
 | `npm run typecheck`                 | Vérification TypeScript                                                       |
+| `npm run deploy:preprod`            | Déploie la préprod sur Netlify, depuis `main` (voir « Hébergement »)          |
+| `npm run deploy:prod`               | Déploie la production sur Netlify, depuis `main`, après confirmation          |
 
-`netlify dev` vient du CLI de Netlify, que `npx` télécharge au besoin : ce n'est pas une dépendance du projet.
+Le CLI de Netlify (`netlify dev`, `netlify deploy`) est téléchargé par `npx` au besoin : ce n'est pas une dépendance du projet.
 
 ## Comment ça marche
 
@@ -159,7 +161,8 @@ src/server/handler.ts       le serveur : robots, sitemap, /api/linkedin-posts, r
 src/server/render.tsx       render(url) : le rendu statique d'une page (HTML, <head>, données, langue, statut), appelé par le handler (et ses tests)
 src/server/linkedinPosts.ts loadLinkedinPosts : lit une page de posts avec le jeton de l'environnement, la garde 5 minutes (et ses tests)
 src/server/site.ts          l'entrée de la fonction Netlify
-netlify.toml                build, dossier publié et dossier de la fonction Netlify
+netlify.toml                dossier publié, dossier de la fonction et Node 24 (sa commande de build ne sert que si Netlify construit)
+scripts/deploy.ts           npm run deploy:preprod et deploy:prod : vérifie Git, construit, envoie avec le CLI de Netlify (et ses tests)
 vite.config.ts              Vite, React, Tailwind, Vitest
 src/
   App.tsx                   fournit la langue (I18nProvider) et le design system (StudioB04Provider), et affiche <Router />
@@ -207,7 +210,7 @@ Deux variables lues **au build** (donc figées dans la fonction ; aucune n'est n
 | `LINKEDIN_ACCESS_TOKEN` | Jeton d'accès LinkedIn, pour la page Actualités (voir ci-dessous). **Secret** : jamais de préfixe `VITE_` | non défini (page sans posts) |
 | `LINKEDIN_AUTHOR`       | URN de la page LinkedIn (`urn:li:organization:123456`)                                                    | non défini (page sans posts) |
 
-Sur Netlify, `netlify.toml` fixe `VITE_SITE_URL` (adresse du déploiement) et `VITE_NOINDEX` pour toutes les préprods ; les variables `LINKEDIN_*` se règlent par contexte dans Site configuration → Environment variables.
+Avec `npm run deploy:preprod` ou `deploy:prod`, le script fixe `VITE_SITE_URL` et `VITE_NOINDEX` pour le build (ceux de la cible) et envoie les variables `LINKEDIN_*`, lues dans `.env.local`, à la fonction avec ce déploiement (voir « Hébergement »).
 
 ## Actualités (posts LinkedIn)
 
@@ -236,20 +239,36 @@ Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`image
 **Le jeton** vient de l'environnement de Node, jamais de `import.meta.env` ni d'une variable `VITE_…` (elles seraient copiées dans le code du navigateur) ; il ne doit donc pas se retrouver dans le JavaScript du navigateur (à revérifier après un changement d'imports : `grep -l LINKEDIN_ACCESS_TOKEN dist/client/assets/*.js` ne doit rien trouver).
 
 - En local : `npm run dev` n'a pas de posts (pas de serveur Node). Pour les voir : `npm run build`, puis passer les variables au lancement, car `netlify dev` lit celles du site Netlify et pas `.env.local` : `LINKEDIN_ACCESS_TOKEN=… LINKEDIN_AUTHOR=urn:li:organization:… npx netlify dev --dir dist/client`.
-- Sur Netlify : Site configuration → Environment variables : `LINKEDIN_ACCESS_TOKEN` (cocher « Contains secret values ») et `LINKEDIN_AUTHOR`, par contexte (production, aperçus, branches).
+- Sur Netlify : rien à régler dans l'interface. `deploy:preprod` et `deploy:prod` lisent `.env.local` et envoient les deux variables à la fonction, en secrets, **pour ce seul déploiement** : pour changer ou renouveler le jeton, modifier `.env.local` puis redéployer.
 - Jeton absent, expiré ou refusé : le site **ne s'arrête pas**. Il écrit un avertissement (`Actualités : …`) et rend la page sans posts, avec un lien vers la page LinkedIn ; l'API répond 503.
 - Obtenir un jeton : créer une application sur <https://www.linkedin.com/developers/>, la rattacher à la page LinkedIn de l'entreprise, demander le produit « Community Management API » (LinkedIn le valide), puis générer un jeton avec le droit `r_organization_social` (et ceux que l'outil propose en plus, pour les réactions et les images) en tant qu'administrateur de la page (outil « OAuth token generator » du portail développeurs). Il dure 60 jours : le renouveler avant, sinon la page est rendue sans posts.
 
 ## Hébergement (Netlify)
 
-Un seul projet Netlify, relié au dépôt `StudioB04/Website`. `netlify.toml` fixe la commande de build, le dossier publié (`dist/client`) et le dossier de la fonction (`netlify/functions`). Chaque déploiement est pour l'instant une **préprod** : `VITE_NOINDEX=true` et `VITE_SITE_URL` = l'adresse du déploiement.
+Un seul projet Netlify, `studiob04` (app.netlify.com/projects/studiob04), qui sert à la préprod **et** à la production. Il n'est **pas relié au dépôt** : on déploie à la main, depuis `main`, avec deux scripts. Le site est construit sur la machine (Node ≥ 22.22) puis envoyé avec le CLI de Netlify : Netlify ne reconstruit rien.
 
-**Réglages à faire dans Netlify :**
+| Commande                 | Résultat                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run deploy:preprod` | Déploiement « brouillon » à une adresse fixe, `https://preprod--studiob04.netlify.app` : chaque envoi remplace le précédent. Pages en `noindex`, pas de sitemap. |
+| `npm run deploy:prod`    | Déploiement en production, après confirmation (taper `prod`). `VITE_SITE_URL=https://www.studiob04.fr`, pages indexables.                                        |
 
-1. créer le projet à partir du dépôt GitHub ;
-2. Site configuration → Build & deploy → Branches : activer les déploiements de branche (désactivés par défaut) ; les aperçus de pull request, eux, sont actifs ;
-3. Site configuration → Environment variables : `LINKEDIN_ACCESS_TOKEN` et `LINKEDIN_AUTHOR`, par contexte ;
-4. plus tard, au basculement de `www.studiob04.fr` : ajouter le domaine, et un contexte production dans `netlify.toml` avec `command = "npm run build"` (sans `VITE_NOINDEX` ni `VITE_SITE_URL`).
+Dans les deux cas, `scripts/deploy.ts` enchaîne, et s'arrête à la première étape qui refuse (rien n'est alors envoyé) :
+
+1. Git : la branche est `main`, il n'y a rien à commiter, et `main` est identique à `origin/main` (on ne déploie que du code poussé) ;
+2. `LINKEDIN_ACCESS_TOKEN` et `LINKEDIN_AUTHOR` sont dans `.env.local` ;
+3. `npm run typecheck`, puis `npm run test:run` ;
+4. `npm run build`, avec `VITE_SITE_URL` et `VITE_NOINDEX` de la cible ;
+5. pour la production seulement, la confirmation ;
+6. `npx netlify-cli deploy --no-build`, avec les variables LinkedIn passées à la fonction comme secrets de ce déploiement, et le commit (`abc1234 titre`) comme message du déploiement.
+
+**À faire une fois :**
+
+1. `npx netlify-cli login` (ouvre le navigateur) ;
+2. si le projet est relié au dépôt GitHub, supprimer le lien dans ses réglages de déploiement continu, sinon chaque push sur `main` lancerait en plus un build de Netlify ;
+3. `npm run deploy:preprod`, puis vérifier la préprod (voir ci-dessous) ;
+4. plus tard, au basculement de `www.studiob04.fr` : ajouter le domaine au projet (Domain management), régler le DNS, puis `npm run deploy:prod`. **Ne pas lancer `deploy:prod` avant** : le site serait publié, indexable, sur `studiob04.netlify.app` avec un canonical vers `www.studiob04.fr`, qui n'est pas encore sur Netlify.
+
+**À vérifier au premier déploiement :** l'adresse affichée par Netlify est bien `preprod--studiob04.netlify.app` (sinon corriger `TARGETS.preprod.siteUrl` dans `scripts/deploy.ts`, car canonical et `hreflang` en dépendent) ; la page Actualités affiche des posts ; une adresse inconnue répond 404 avec la page d'erreur ; les journaux de la fonction (Netlify → Logs → Functions) ne montrent pas d'erreur. Selon l'offre Netlify, un déploiement hors production peut être privé (connexion Netlify demandée) : c'est un réglage du projet.
 
 **Pas d'indexation en préprod :** toutes les pages portent `<meta name="robots" content="noindex" />`, `sitemap.xml` répond 404, et `robots.txt` n'interdit rien. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : une préprod est lisible par quiconque connaît l'adresse (une protection par mot de passe dépend de l'offre Netlify). Ne pas y mettre de contenu confidentiel.
 

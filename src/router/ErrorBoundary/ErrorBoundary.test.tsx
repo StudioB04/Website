@@ -62,14 +62,14 @@ describe("PageErrorBoundary", () => {
   it("shows the 500 page instead of a blank screen when a page throws", () => {
     renderApp("/broken");
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 500 }) })).toBeDefined();
     expect(screen.getByRole("link", { name: translate("fr", "common.buttons.back-to-home") })).toBeDefined();
   });
 
   it("shows the 500 page in the language of the page", () => {
     renderApp("/broken", "en");
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.error.title", { status: 500 }) })).toBeDefined();
   });
 
   it("keeps the layout around the error", () => {
@@ -78,13 +78,13 @@ describe("PageErrorBoundary", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "go broken" }));
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 500 }) })).toBeDefined();
     expect(screen.getByText("layout")).toBe(layout);
   });
 
   it("goes back to normal as soon as the user navigates to another page", () => {
     renderApp("/broken");
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 500 }) })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "go home" }));
 
@@ -99,6 +99,6 @@ describe("PageErrorBoundary", () => {
     fireEvent.click(screen.getByRole("button", { name: "go home" }));
     fireEvent.click(screen.getByRole("button", { name: "go broken" }));
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 500 }) })).toBeDefined();
   });
 });

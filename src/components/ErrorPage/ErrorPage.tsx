@@ -2,7 +2,7 @@ import { useI18n } from "@/i18n";
 import { getPath } from "@/router";
 import { Button, Markdown } from "@studio_b04/ds/uikit";
 
-export default function ErrorPage({ status = 404 }: { status: number }) {
+export default function ErrorPage({ status = 404 }: { status?: number }) {
   const { locale, t } = useI18n();
 
   return (

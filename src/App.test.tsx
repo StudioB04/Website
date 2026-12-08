@@ -48,13 +48,13 @@ describe("App", () => {
 
   it("shows the not found page in French for unknown URLs without prefix", () => {
     renderAt("/does-not-exist/");
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.notFound.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 404 }) })).toBeDefined();
     expect(document.documentElement.lang).toBe("fr");
   });
 
   it("shows the not found page in the locale of the URL", () => {
     renderAt("/en/does-not-exist/");
-    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.notFound.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.error.title", { status: 404 }) })).toBeDefined();
     expect(document.documentElement.lang).toBe("en");
   });
 

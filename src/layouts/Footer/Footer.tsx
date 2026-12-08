@@ -1,13 +1,8 @@
-import { useI18n } from "@/i18n";
-import { useLocation } from "react-router";
-
 import "./Footer.css";
 
 export default function Footer() {
-  const { locale, t } = useI18n();
-
   return (
-    <div className="footer">
+    <div className="footer" role="contentinfo">
       Lorem ipsum dolor sit, amet consectetur adipisicing elit. Laborum tempora non expedita voluptatum vitae neque officia sequi. Obcaecati suscipit
       repellendus cumque quia sequi minus voluptatem non iste. Magnam nobis natus fugiat alias, obcaecati architecto hic beatae nam maxime blanditiis maiores
       animi accusantium impedit repudiandae. Dolorum modi sed fugit itaque accusamus, possimus repudiandae laboriosam, nostrum amet tempore reiciendis corrupti

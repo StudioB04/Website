@@ -1,5 +1,5 @@
-# Par défaut, tout déploiement est une préprod : le site se donne l'adresse du déploiement et demande aux moteurs de ne pas l'indexer.
-# Au basculement de www.studiob04.fr sur Netlify, ajouter un contexte production avec `command = "npm run build"` (sans ces variables).
+# Le site est déployé à la main, depuis la machine : `npm run deploy:preprod` ou `npm run deploy:prod` (scripts/deploy.ts), qui construisent puis envoient avec le CLI.
+# La commande de build ci-dessous ne sert que si Netlify construit lui-même (projet relié au dépôt) : par prudence, elle produit une préprod non indexée.
 [build]
   command = "VITE_SITE_URL=$DEPLOY_PRIME_URL VITE_NOINDEX=true npm run build"
   publish = "dist/client"

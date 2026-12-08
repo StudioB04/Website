@@ -32,7 +32,7 @@ describe("Router", () => {
   it("shows the 500 page inside the layout when a page throws", () => {
     renderAt("/");
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 500 }) })).toBeDefined();
     expect(screen.getByRole("banner")).toBeDefined();
     expect(screen.getByRole("main")).toBeDefined();
   });
@@ -40,20 +40,20 @@ describe("Router", () => {
   it("shows the 500 page in English under /en/", () => {
     renderAt("/en/");
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.serverError.heading") })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.error.title", { status: 500 }) })).toBeDefined();
   });
 
   it("does not affect the other pages", () => {
     renderAt("/legal/");
 
     expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.legal.heading })).toBeDefined();
-    expect(screen.queryByText(translate("fr", "pages.serverError.heading"))).toBeNull();
+    expect(screen.queryByText(translate("fr", "pages.error.title", { status: 500 }))).toBeNull();
   });
 
   it("shows the 404 page, not the 500 page, for an unknown address", () => {
     renderAt("/does-not-exist/");
 
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.notFound.heading") })).toBeDefined();
-    expect(screen.queryByText(translate("fr", "pages.serverError.heading"))).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 404 }) })).toBeDefined();
+    expect(screen.queryByText(translate("fr", "pages.error.title", { status: 500 }))).toBeNull();
   });
 });

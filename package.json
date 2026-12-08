@@ -13,7 +13,9 @@
     "build:function": "vite build --ssr src/server/site.ts --outDir netlify/functions && node -e \"fs.rmSync('dist/client/index.html')\"",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy:preprod": "node scripts/deploy.ts preprod",
+    "deploy:prod": "node scripts/deploy.ts prod"
   },
   "dependencies": {
     "@studio_b04/ds": "^0.3.5",

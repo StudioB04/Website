@@ -27,6 +27,14 @@ function skipLinkTargets() {
   return skipLinks().map(link => link.getAttribute("href"));
 }
 
+/**
+ * Repères `contentinfo` de la page. Un `<footer>` placé dans un `<section>` n'en est pas un (HTML-AAM), mais jsdom ne le sait pas :
+ * ce sont les pieds de page hors de tout élément de section qui comptent, comme dans un navigateur.
+ */
+function contentInfos() {
+  return screen.getAllByRole("contentinfo").filter(footer => !footer.parentElement?.closest("article, aside, main, nav, section"));
+}
+
 function precedes(first: Element, second: Element) {
   return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
@@ -40,7 +48,13 @@ describe("MainLayout", () => {
 
     expect(screen.getByRole("banner").id).toBe("header");
     expect(screen.getByRole("main").id).toBe("main");
-    expect(screen.getByRole("contentinfo").id).toBe("footer");
+    expect(contentInfos()[0].id).toBe("footer");
+  });
+
+  it("has a single footer landmark, even with the sub-footer", () => {
+    renderLayout();
+
+    expect(contentInfos()).toHaveLength(1);
   });
 
   it("renders the current route inside main", () => {
@@ -51,7 +65,7 @@ describe("MainLayout", () => {
 
   it("keeps the parts in reading order: header, main, footer", () => {
     renderLayout();
-    const parts = [screen.getByRole("banner"), screen.getByRole("main"), screen.getByRole("contentinfo")];
+    const parts = [screen.getByRole("banner"), screen.getByRole("main"), contentInfos()[0]];
 
     parts.slice(1).forEach((part, index) => expect(precedes(parts[index], part)).toBe(true));
   });
@@ -59,7 +73,7 @@ describe("MainLayout", () => {
   it("does not nest the footer in the main landmark", () => {
     renderLayout();
 
-    expect(screen.getByRole("main").contains(screen.getByRole("contentinfo"))).toBe(false);
+    expect(screen.getByRole("main").contains(contentInfos()[0])).toBe(false);
   });
 
   describe("skip links", () => {
@@ -99,7 +113,7 @@ describe("MainLayout", () => {
     renderLayout();
     const header = screen.getByRole("banner");
     const main = screen.getByRole("main");
-    const footer = screen.getByRole("contentinfo");
+    const footer = contentInfos()[0];
 
     fireEvent.click(screen.getByRole("link", { name: "Go to B" }));
 
@@ -107,7 +121,7 @@ describe("MainLayout", () => {
     expect(within(main).queryByRole("link", { name: "Go to B" })).toBeNull();
     expect(screen.getByRole("banner")).toBe(header);
     expect(screen.getByRole("main")).toBe(main);
-    expect(screen.getByRole("contentinfo")).toBe(footer);
+    expect(contentInfos()[0]).toBe(footer);
   });
 });
 
