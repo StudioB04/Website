@@ -53,7 +53,6 @@ describe("MainLayout", () => {
 
   it("has a single footer landmark, even with the sub-footer", () => {
     renderLayout();
-
     expect(contentInfos()).toHaveLength(1);
   });
 
