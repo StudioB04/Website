@@ -44,7 +44,7 @@ Le CLI de Netlify (`netlify dev`, `netlify deploy`) est téléchargé par `npx` 
 
 ## Comment ça marche
 
-**Sur le serveur**, une fonction Netlify (`src/server/site.ts`) répond à toute adresse qui n'est pas un fichier du CDN (`assets/`, images, `favicon.svg`). Pour chaque demande, `createHandler` (`src/server/handler.ts`) :
+**Sur le serveur**, une fonction Netlify (`src/server/site.ts`) répond à toute adresse qui n'est pas un fichier du CDN (`assets/`, images, icônes, `manifest.webmanifest`). Pour chaque demande, `createHandler` (`src/server/handler.ts`) :
 
 - sert `/robots.txt`, `/sitemap.xml` (pas de sitemap en préprod, voir plus bas) et l'API `/api/linkedin-posts` (les posts LinkedIn, une page à la fois : voir « Actualités ») ;
 - redirige (301) une adresse sans slash final vers la même adresse avec slash ;
@@ -164,7 +164,7 @@ Les textes attendus par les tests des pages d'erreur et de `MainLayout` sont lus
 
 ```
 index.html                  modèle HTML du build (repères <!--app-head-->, <!--app-html--> et <!--app-data-->, police Red Hat Display, color-scheme)
-public/                     favicon
+public/                     favicon (SVG et .ico), icônes de l'écran d'accueil (apple-touch-icon.png, icon-192/512.png, icon-maskable-512.png), manifest.webmanifest, images
 src/server/handler.ts       le serveur : robots, sitemap, /api/linkedin-posts, redirections, rendu des pages, cache (et ses tests)
 src/server/render.tsx       render(url) : le rendu statique d'une page (HTML, <head>, données, langue, statut), appelé par le handler (et ses tests)
 src/server/linkedinPosts.ts loadLinkedinPosts : lit une page de posts avec le jeton de l'environnement, la garde 5 minutes (et ses tests)
@@ -279,7 +279,7 @@ Dans les deux cas, `scripts/deploy/deploy.ts` enchaîne, et s'arrête à la prem
 
 **À vérifier au premier déploiement :** l'adresse affichée par Netlify est bien `preprod--studiob04.netlify.app` (sinon corriger `TARGETS.preprod.siteUrl` dans `scripts/deploy/deploy.ts`, car canonical et `hreflang` en dépendent) ; la page Actualités affiche des posts ; une adresse inconnue répond 404 avec la page d'erreur ; les journaux de la fonction (Netlify → Logs → Functions) ne montrent pas d'erreur. Selon l'offre Netlify, un déploiement hors production peut être privé (connexion Netlify demandée) : c'est un réglage du projet.
 
-**Pas d'indexation en préprod :** toutes les pages portent `<meta name="robots" content="noindex" />`, `sitemap.xml` répond 404, et `robots.txt` n'interdit rien. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : une préprod est lisible par quiconque connaît l'adresse (une protection par mot de passe dépend de l'offre Netlify). Ne pas y mettre de contenu confidentiel.
+**Pas d'indexation en préprod :** toutes les pages portent `<meta name="robots" content="noindex" />`, toutes les réponses de la fonction (pages, API, redirections, erreurs) portent l'en-tête `X-Robots-Tag: noindex`, `sitemap.xml` répond 404, et `robots.txt` n'interdit rien. Les fichiers que Netlify sert directement (images, scripts, styles) n'ont pas cet en-tête. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : une préprod est lisible par quiconque connaît l'adresse (une protection par mot de passe dépend de l'offre Netlify). Ne pas y mettre de contenu confidentiel.
 
 **Tester le même rendu en local :**
 

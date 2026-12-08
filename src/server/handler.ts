@@ -25,7 +25,7 @@ export interface HandlerOptions {
   getLinkedinPosts: (page: { start: number; count: number }) => Promise<LinkedinData | null>;
   /** Sans slash final. */
   siteUrl: string;
-  /** Préprod : pages en `noindex` et pas de sitemap. */
+  /** Preproduction: pages with the noindex tag, an `X-Robots-Tag: noindex` header on every answer, and no sitemap. */
   noindex: boolean;
 }
 
@@ -117,7 +117,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     return text(fillTemplate(result), result.status, "text/html", CACHE_HEADERS);
   }
 
-  return async function handle(request: Request): Promise<Response> {
+  async function respond(request: Request): Promise<Response> {
     if (request.method !== "GET" && request.method !== "HEAD") return text("Method Not Allowed", 405, "text/plain", { Allow: "GET, HEAD" });
 
     const { pathname, search } = new URL(request.url);
@@ -131,5 +131,14 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
 
       return text("Erreur interne du serveur", 500);
     }
+  }
+
+  /** Preproduction: the header covers what the meta tag cannot (JSON, text, redirects, errors), so no answer can be indexed. */
+  return async function handle(request: Request): Promise<Response> {
+    const response = await respond(request);
+
+    if (noindex) response.headers.set("X-Robots-Tag", "noindex");
+
+    return response;
   };
 }

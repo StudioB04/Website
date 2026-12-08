@@ -145,6 +145,46 @@ describe("robots.txt and sitemap.xml", () => {
   });
 });
 
+describe("X-Robots-Tag", () => {
+  const paths = ["/", "/en/", "/blog", "/missing.png", "/robots.txt", "/sitemap.xml", "/api/linkedin-posts", "/api/linkedin-posts?start=abc"];
+  const request = (path: string, init?: RequestInit) => new Request(`https://example.com${path}`, init);
+
+  it.each(paths)("is noindex on %s in the preproduction", async path => {
+    expect((await setup({ noindex: true })(request(path))).headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
+  it.each(paths)("is not set on %s in production", async path => {
+    expect((await get(path)).headers.get("X-Robots-Tag")).toBeNull();
+  });
+
+  it("is noindex on the other answers of the preproduction: error page, HEAD, 405 and unavailable posts", async () => {
+    const handle = setup({ noindex: true });
+    render.mockResolvedValueOnce({ ...result, status: 404 });
+    getLinkedinPosts.mockResolvedValueOnce(null);
+
+    const answers = [
+      await handle(request("/unknown/")),
+      await handle(request("/", { method: "HEAD" })),
+      await handle(request("/", { method: "POST" })),
+      await handle(request("/api/linkedin-posts")),
+    ];
+
+    expect(answers.map(answer => answer.status)).toEqual([404, 200, 405, 503]);
+    expect(answers.map(answer => answer.headers.get("X-Robots-Tag"))).toEqual(["noindex", "noindex", "noindex", "noindex"]);
+  });
+
+  it("is noindex when the render fails in the preproduction", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render.mockRejectedValueOnce(new Error("boom"));
+
+    const response = await setup({ noindex: true })(request("/"));
+    consoleError.mockRestore();
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+});
+
 describe("/api/linkedin-posts", () => {
   it("answers with what LinkedIn answered, as it is", async () => {
     const response = await get("/api/linkedin-posts?start=10&count=5");
