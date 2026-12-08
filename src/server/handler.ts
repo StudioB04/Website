@@ -5,8 +5,8 @@
 
 import { locales, type Locale } from "@/i18n";
 import { LOCALE_COOKIE, resolveLocale } from "@/i18n/preference";
-import { LINKEDIN_DEFAULT_COUNT } from "@/linkedin";
-import type { LinkedinData } from "@/linkedin";
+import type { LinkedinPage } from "@/api/Linkedin";
+import { LINKEDIN_PAGE_SIZE } from "@/config";
 
 export interface RenderResult {
   html: string;
@@ -24,8 +24,8 @@ export interface HandlerOptions {
   render: (path: string, locale: Locale) => Promise<RenderResult>;
   /** The addresses of the pages, for the sitemap. */
   routes: string[];
-  /** A page of LinkedIn posts for `/api/linkedin-posts`, or `null` when they could not be read (token missing or refused). */
-  getLinkedinPosts: (page: { start: number; count: number }) => Promise<LinkedinData | null>;
+  /** A page of LinkedIn posts for `/api/linkedin-posts`: `length` posts from the `from`th. Rejects when they could not be read (token missing or refused). */
+  getLinkedinPosts: (page: { from: number; length: number }) => Promise<LinkedinPage>;
   /** Without a trailing slash. */
   siteUrl: string;
   /** Preproduction: pages with the noindex tag, an `X-Robots-Tag: noindex` header on every answer, and no sitemap. */
@@ -46,9 +46,9 @@ const PAGE_CACHE_HEADERS = { ...CACHE_HEADERS, "Netlify-Vary": `language=${local
 
 const LINKEDIN_POSTS_PATH = "/api/linkedin-posts";
 
-/** LinkedIn counts posts by rank: beyond these limits the request makes no sense, and each different rank would be one more call to LinkedIn. */
-const MAX_START = 1000;
-const MAX_COUNT = 50;
+/** LinkedIn counts posts by rank: beyond these limits the request makes no sense, and each different rank would be one more call to LinkedIn. 20 is the size of a batch of images. */
+const MAX_FROM = 1000;
+const MAX_LENGTH = 20;
 
 function text(body: string, status: number, type = "text/plain", headers: Record<string, string> = {}): Response {
   return new Response(body, { status, headers: { "Content-Type": `${type}; charset=utf-8`, ...headers } });
@@ -98,16 +98,20 @@ export function createHandler({ template, render, routes, getLinkedinPosts, site
     );
   }
 
-  /** What LinkedIn answers, as is (see `LinkedinData`): `start` is the rank of the first post, `count` the number of posts. */
+  /** A page of posts (see `LinkedinPage`): `from` is the rank of the first post, `length` the number of posts. A token that is missing or refused gives 503. */
   async function linkedinPosts(params: URLSearchParams): Promise<Response> {
-    const start = integerParam(params.get("start"), 0, 0, MAX_START);
-    const count = integerParam(params.get("count"), LINKEDIN_DEFAULT_COUNT, 1, MAX_COUNT);
+    const from = integerParam(params.get("from"), 0, 0, MAX_FROM);
+    const length = integerParam(params.get("length"), LINKEDIN_PAGE_SIZE, 1, MAX_LENGTH);
 
-    if (start === null || count === null) return apiError("invalid-parameters", 400);
+    if (from === null || length === null) return apiError("invalid-parameters", 400);
 
-    const data = await getLinkedinPosts({ start, count });
+    try {
+      return text(JSON.stringify(await getLinkedinPosts({ from, length })), 200, "application/json", CACHE_HEADERS);
+    } catch (error) {
+      console.warn(`News: the LinkedIn posts could not be read (${error instanceof Error ? error.message : String(error)}).`);
 
-    return data ? text(JSON.stringify(data), 200, "application/json", CACHE_HEADERS) : apiError("unavailable", 503);
+      return apiError("unavailable", 503);
+    }
   }
 
   async function route(pathname: string, search: string, headers: Headers): Promise<Response> {

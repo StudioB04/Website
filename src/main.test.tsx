@@ -2,7 +2,7 @@ import { act, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
+import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import App from "@/App";
 import { renderPageData, type PageData } from "@/pageData";
 import { dictionaries, translate } from "@/i18n";
@@ -115,10 +115,12 @@ describe("main", () => {
   });
 
   describe("with the data of the page", () => {
-    const linkedinPosts = createLinkedinData([
-      createLinkedinPost({ id: "urn:li:share:1", commentary: "Nouveau stand\npour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
-      createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
-    ]);
+    const linkedinPosts = createLinkedinPageMock({
+      posts: [
+        createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Nouveau stand\npour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
+        createLinkedinPostMock({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+      ],
+    });
 
     it("hydrates the news page with the posts of its data script, without mismatch", async () => {
       const container = openPageWithData("/actualites", { locale: "fr", linkedinPosts });

@@ -1,14 +1,14 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n";
-import type { LinkedinData } from "@/linkedin";
+import type { LinkedinPage } from "@/api/Linkedin";
 
 /** The data the server read to render a page: the browser reads it again before hydration, to render exactly the same page. */
 export interface PageData {
   /** The language of the page. On the home, which has one address for every language, the server chose it from the cookie or the browser. */
   locale?: Locale;
   /** The first page of LinkedIn posts: `null` when the server could not read it, absent when the landing page is not the news page. */
-  linkedinPosts?: LinkedinData | null;
+  linkedinPosts?: LinkedinPage | null;
 }
 
 export const PAGE_DATA_ID = "page-data";

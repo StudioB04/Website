@@ -3,7 +3,7 @@
  *
  * The site is built here, then uploaded with the Netlify CLI (`netlify deploy`): Netlify builds nothing.
  * Before building, the script checks that what gets deployed is what is in Git (branch `main`, nothing to commit, `main` pushed), then runs
- * `typecheck` and the tests. The LinkedIn posts come from `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_AUTHOR`, read from `.env.local` and handed to the function
+ * `typecheck` and the tests. The LinkedIn posts come from `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_AUTHOR`, read from `.env` and handed to the function
  * with this deploy only: nothing to set in Netlify.
  */
 import { spawnSync } from "node:child_process";
@@ -33,7 +33,7 @@ export type TargetName = keyof typeof TARGETS;
 
 /** What the script asks of the machine. Kept in one object so the tests can replace it. */
 export interface Io {
-  /** Environment variables, `.env.local` included. */
+  /** Environment variables, `.env` included. */
   env: Record<string, string | undefined>;
   /** Prints a line. */
   log(message: string): void;
@@ -75,7 +75,7 @@ function checkRepository(io: Io) {
 function readSecrets(io: Io) {
   const missing = SECRETS.filter(name => !io.env[name]);
   if (missing.length > 0) {
-    throw new DeployError(`Missing ${missing.join(" and ")} in .env.local: without them the news page would have no posts.`);
+    throw new DeployError(`Missing ${missing.join(" and ")} in .env: without them the news page would have no posts.`);
   }
   return SECRETS.map(name => [name, io.env[name] as string] as const);
 }
@@ -131,10 +131,10 @@ export async function deploy(name: string | undefined, io: Io) {
   io.log(`\n✓ ${message}: ${target.label} deployed${target.noindex ? ", not indexed by search engines" : ""}. The deploy address is printed above.`);
 }
 
-/** The real commands, with the variables of `.env.local`. */
+/** The real commands, with the variables of `.env`. */
 function createIo(): Io {
-  if (existsSync(".env.local")) {
-    process.loadEnvFile(".env.local");
+  if (existsSync(".env")) {
+    process.loadEnvFile(".env");
   }
   return {
     env: process.env,

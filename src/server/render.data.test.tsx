@@ -1,39 +1,43 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
-import type { LinkedinData } from "@/linkedin";
+import type { LinkedinPage } from "@/api/Linkedin";
+import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import type { PageData } from "@/pageData";
+import { LINKEDIN_PAGE_SIZE } from "@/config";
 import { dictionaries } from "@/i18n";
 import { render } from "./render";
 
-const loadLinkedinPosts = vi.hoisted(() => vi.fn<() => Promise<LinkedinData | null>>());
+const getLinkedinPosts = vi.hoisted(() => vi.fn<(page: { from: number; length: number }) => Promise<LinkedinPage>>());
 
-vi.mock("./linkedinPosts", () => ({ loadLinkedinPosts }));
+vi.mock("@/api/Linkedin", () => ({ getLinkedinPosts }));
 
-const linkedin = createLinkedinData([
-  createLinkedinPost({ id: "urn:li:share:1", commentary: "Nouveau stand pour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
-  createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
-]);
+const linkedin = createLinkedinPageMock({
+  posts: [
+    createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Nouveau stand pour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
+    createLinkedinPostMock({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+  ],
+});
 
 function dataOf(data: string): PageData {
   return JSON.parse(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))) as PageData;
 }
 
 beforeEach(() => {
-  loadLinkedinPosts.mockReset();
-  loadLinkedinPosts.mockResolvedValue(linkedin);
+  getLinkedinPosts.mockReset();
+  getLinkedinPosts.mockResolvedValue(linkedin);
 });
 
 describe("render and the data of the pages", () => {
   it("reads the posts of LinkedIn for the news page only, in French or in English", async () => {
     await render("/actualites", "fr");
     await render("/actualites", "en");
-    expect(loadLinkedinPosts).toHaveBeenCalledTimes(2);
+    expect(getLinkedinPosts).toHaveBeenCalledTimes(2);
+    expect(getLinkedinPosts).toHaveBeenCalledWith({ from: 0, length: LINKEDIN_PAGE_SIZE });
 
-    loadLinkedinPosts.mockClear();
+    getLinkedinPosts.mockClear();
     await render("/mentions-legales", "en");
     await render("/404");
-    expect(loadLinkedinPosts).not.toHaveBeenCalled();
+    expect(getLinkedinPosts).not.toHaveBeenCalled();
   });
 
   it("writes the posts of LinkedIn in the HTML of the news page, for the search engines", async () => {
@@ -69,9 +73,11 @@ describe("render and the data of the pages", () => {
   });
 
   it("renders the news page without posts when the server could not read them, and says so in the data", async () => {
-    loadLinkedinPosts.mockResolvedValue(null);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    getLinkedinPosts.mockRejectedValue(new Error("LinkedIn responded 401: token expired"));
 
     const { html, data } = await render("/actualites");
+    expect(warn).toHaveBeenCalledWith("News: the LinkedIn posts could not be read (LinkedIn responded 401: token expired).");
 
     expect(html).toContain(dictionaries.fr.pages.blog.empty);
     expect(html).not.toContain("<article");

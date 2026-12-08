@@ -7,18 +7,15 @@ import { LinkedinPost, PageTitle } from "@/components";
 
 export default function Blog() {
   const { t } = useI18n();
-  const state = useLinkedinPosts();
-  const page = state.status === "ready" ? state : undefined;
-  const posts = page?.data.posts.elements ?? [];
-  const firstPost = useRef<HTMLLIElement>(null);
-  const shownNumber = useRef<number>(undefined);
-  const number = page?.number;
+  const { loading, posts, totalCount, loadMore, pending, failed } = useLinkedinPosts();
+  const firstNewPost = useRef<HTMLLIElement>(null);
+  const shownCount = useRef(posts.length);
 
-  /** The keyboard must not stay under posts that have disappeared: on each page change (not on first display), the focus goes to the first post. */
+  /** The keyboard must not stay on a button that the new posts push away, or that disappears with the last ones: the focus goes to the first new post. */
   useEffect(() => {
-    if (number !== undefined && shownNumber.current !== undefined && shownNumber.current !== number) firstPost.current?.focus();
-    shownNumber.current = number;
-  }, [number]);
+    if (shownCount.current > 0 && posts.length > shownCount.current) firstNewPost.current?.focus();
+    shownCount.current = posts.length;
+  }, [posts.length]);
 
   return (
     <div className="flex flex-col gap-3xl">
@@ -26,61 +23,36 @@ export default function Blog() {
 
       <p className="text-secondary">{t("pages.blog.description")}</p>
 
-      {state.status !== "loading" && posts.length === 0 && (
+      {!loading && posts.length === 0 && (
         <div className="flex flex-col gap-xl items-start">
           <p>{t("pages.blog.empty")}</p>
           <Button href={t("common.contact.linkedin.href")} external label={t("common.contact.linkedin.label")} />
         </div>
       )}
 
-      {page && posts.length > 0 && (
-        <Masonry as="ol" columnWidth="26rem" gap="lg" aria-busy={page.pending}>
+      {posts.length > 0 && (
+        <Masonry as="ol" columnWidth="26rem" gap="lg" aria-busy={pending}>
           {posts.map((post, index) => (
-            <li key={post.id} ref={index === 0 ? firstPost : undefined} tabIndex={index === 0 ? -1 : undefined}>
-              <LinkedinPost data={post} images={page.data.images} videos={page.data.videos} socialMetadata={page.data.socialMetadata} />
+            <li key={post.id} ref={index === shownCount.current ? firstNewPost : undefined} tabIndex={index === shownCount.current ? -1 : undefined}>
+              <LinkedinPost data={post} />
             </li>
           ))}
         </Masonry>
       )}
 
-      {(state.status === "loading" || page?.pending) && (
+      {(loading || pending) && (
         <div role="status">
           <Loader label={t("pages.blog.loading")} />
         </div>
       )}
 
-      {page?.failed && <p role="alert">{t("pages.blog.pagination.error")}</p>}
+      {failed && <p role="alert">{t("pages.blog.error")}</p>}
 
-      {page && page.pages > 1 && (
-        <nav aria-label={t("pages.blog.pagination.label")} className="flex flex-wrap items-center justify-between gap-xl">
-          <p className="flex flex-col">
-            <span className="font-bold">{t("pages.blog.pagination.page", { page: page.number, pages: page.pages })}</span>
-            <span>
-              {page.first === page.last
-                ? t("pages.blog.pagination.single", { first: page.first, total: page.total })
-                : t("pages.blog.pagination.range", { first: page.first, last: page.last, total: page.total })}
-            </span>
-          </p>
-
-          <div className="flex gap-xl grow">
-            <Button
-              variant="neutral"
-              label={t("pages.blog.pagination.previous")}
-              iconStart="chevron-left"
-              shape="outline"
-              disabled={!page.previous}
-              onClick={page.previous}
-            />
-            <Button
-              variant="neutral"
-              label={t("pages.blog.pagination.next")}
-              iconEnd="chevron-right"
-              shape="outline"
-              disabled={!page.next}
-              onClick={page.next}
-            />
-          </div>
-        </nav>
+      {loadMore && (
+        <div className="flex flex-wrap items-center justify-between gap-xl">
+          <p>{t("pages.blog.shown", { shown: posts.length, total: totalCount })}</p>
+          <Button variant="neutral" shape="outline" label={t("pages.blog.more")} iconEnd="chevron-down" disabled={pending} onClick={loadMore} />
+        </div>
       )}
     </div>
   );

@@ -2,9 +2,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { linkedinDevApi } from "./scripts/linkedinDevApi/linkedinDevApi.ts";
 
 export default defineConfig(({ command, isSsrBuild }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), linkedinDevApi()],
   resolve: {
     tsconfigPaths: true,
   },

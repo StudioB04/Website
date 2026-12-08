@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
+import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./pageData";
 
-const post = createLinkedinPost({ id: "urn:li:share:1", commentary: "Bonjour" });
-const linkedin = createLinkedinData([post]);
+const post = createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Bonjour" });
+const linkedin = createLinkedinPageMock({ posts: [post] });
 
 function pageWith(html: string) {
   const doc = document.implementation.createHTMLDocument();
@@ -35,18 +35,18 @@ describe("page data", () => {
     it("cannot be closed or broken by the text of a post", () => {
       const text = `</script><script>alert(1)</script> <!-- \u2028 \u2029 $& $' "quotes"`;
 
-      const html = renderPageData({ linkedinPosts: createLinkedinData([{ ...post, commentary: text }]) });
+      const html = renderPageData({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, commentary: text }] }) });
       const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</script>"));
 
       expect(body).not.toContain("<");
       expect(body).not.toMatch(/[\u2028\u2029]/);
-      expect(JSON.parse(body).linkedinPosts.posts.elements[0].commentary).toBe(text);
+      expect(JSON.parse(body).linkedinPosts.posts[0].commentary).toBe(text);
     });
   });
 
   describe("readPageData", () => {
     it("reads what renderPageData wrote, whatever the text of the posts", () => {
-      const data = { linkedinPosts: createLinkedinData([{ ...post, commentary: `</script> \u2028 $& "x"` }]) };
+      const data = { linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, commentary: `</script> \u2028 $& "x"` }] }) };
 
       expect(readPageData(pageWith(renderPageData(data)))).toEqual(data);
     });
@@ -76,12 +76,12 @@ describe("page data", () => {
   describe("PageDataProvider", () => {
     function Posts() {
       const { linkedinPosts } = usePageData();
-      return <p>{linkedinPosts === undefined ? "no data" : (linkedinPosts?.posts.elements.length ?? "unavailable")}</p>;
+      return <p>{linkedinPosts === undefined ? "no data" : (linkedinPosts?.posts.length ?? "unavailable")}</p>;
     }
 
     it("gives the data of the page to the components", () => {
       render(
-        <PageDataProvider data={{ linkedinPosts: createLinkedinData([post, post]) }}>
+        <PageDataProvider data={{ linkedinPosts: createLinkedinPageMock({ posts: [post, post] }) }}>
           <Posts />
         </PageDataProvider>,
       );

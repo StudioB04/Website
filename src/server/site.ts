@@ -4,13 +4,13 @@
  */
 
 import template from "../../dist/client/index.html?raw";
+import { getLinkedinPosts } from "@/api/Linkedin";
 import { NOINDEX, SITE_URL } from "@/config";
 import { Routes } from "@/router";
 import { createHandler } from "./handler";
-import { loadLinkedinPosts } from "./linkedinPosts";
 import { render } from "./render";
 
-const handle = createHandler({ template, render, routes: Object.values(Routes), getLinkedinPosts: loadLinkedinPosts, siteUrl: SITE_URL, noindex: NOINDEX });
+const handle = createHandler({ template, render, routes: Object.values(Routes), getLinkedinPosts, siteUrl: SITE_URL, noindex: NOINDEX });
 
 export default (request: Request) => handle(request);
 

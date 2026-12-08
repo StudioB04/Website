@@ -1,17 +1,20 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locale } from "@/i18n";
-import { LINKEDIN_DEFAULT_COUNT } from "@/linkedin";
-import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
-import type { LinkedinData } from "@/linkedin";
+import type { LinkedinPage } from "@/api/Linkedin";
+import createLinkedinPostMock from "@/api/Linkedin/Linkedin.mock";
+import { LINKEDIN_PAGE_SIZE } from "@/config";
 import { createHandler, type RenderResult } from "./handler";
 
 const template = `<!doctype html><html lang="fr"><head><!--app-head--></head><body><div id="root"><!--app-html--></div><!--app-data--></body></html>`;
 const result: RenderResult = { html: "<h1>Accueil</h1>", head: "<title>Accueil</title>", data: "", locale: "fr", status: 200 };
 
 const render = vi.fn(async (path: string, locale: Locale): Promise<RenderResult> => ({ ...result, html: `<h1>${path}</h1>`, locale }));
-const linkedin = createLinkedinData([createLinkedinPost({ id: "urn:li:share:1", commentary: "Prix : $& 100 € </script>" })]);
-const getLinkedinPosts = vi.fn<(page: { start: number; count: number }) => Promise<LinkedinData | null>>(async () => linkedin);
+const linkedin: LinkedinPage = {
+  posts: [createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Prix : $& 100 € </script>" })],
+  meta: { totalCount: 1, hasPrevious: false, hasNext: false },
+};
+const getLinkedinPosts = vi.fn<(page: { from: number; length: number }) => Promise<LinkedinPage>>(async () => linkedin);
 
 function setup(options: { noindex?: boolean } = {}) {
   return createHandler({
@@ -179,7 +182,7 @@ describe("robots.txt and sitemap.xml", () => {
 });
 
 describe("X-Robots-Tag", () => {
-  const paths = ["/", "/mentions-legales", "/blog/", "/missing.png", "/robots.txt", "/sitemap.xml", "/api/linkedin-posts", "/api/linkedin-posts?start=abc"];
+  const paths = ["/", "/mentions-legales", "/blog/", "/missing.png", "/robots.txt", "/sitemap.xml", "/api/linkedin-posts", "/api/linkedin-posts?from=abc"];
   const request = (path: string, init?: RequestInit) => new Request(`https://example.com${path}`, init);
 
   it.each(paths)("is noindex on %s in the preproduction", async path => {
@@ -192,8 +195,9 @@ describe("X-Robots-Tag", () => {
 
   it("is noindex on the other answers of the preproduction: error page, HEAD, 405 and unavailable posts", async () => {
     const handle = setup({ noindex: true });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     render.mockResolvedValueOnce({ ...result, status: 404 });
-    getLinkedinPosts.mockResolvedValueOnce(null);
+    getLinkedinPosts.mockRejectedValueOnce(new Error("refused"));
 
     const answers = [
       await handle(request("/unknown")),
@@ -219,8 +223,8 @@ describe("X-Robots-Tag", () => {
 });
 
 describe("/api/linkedin-posts", () => {
-  it("answers with what LinkedIn answered, as it is", async () => {
-    const response = await get("/api/linkedin-posts?start=10&count=5");
+  it("answers with the page of posts that it was given, as it is", async () => {
+    const response = await get("/api/linkedin-posts?from=10&length=5");
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
@@ -228,14 +232,14 @@ describe("/api/linkedin-posts", () => {
   });
 
   it("asks for the page of the query, the first posts of a normal page when the query says nothing", async () => {
-    await get("/api/linkedin-posts?start=10&count=5");
-    await get("/api/linkedin-posts?start=20");
+    await get("/api/linkedin-posts?from=10&length=5");
+    await get("/api/linkedin-posts?from=20");
     await get("/api/linkedin-posts");
 
     expect(getLinkedinPosts.mock.calls.map(([page]) => page)).toEqual([
-      { start: 10, count: 5 },
-      { start: 20, count: LINKEDIN_DEFAULT_COUNT },
-      { start: 0, count: LINKEDIN_DEFAULT_COUNT },
+      { from: 10, length: 5 },
+      { from: 20, length: LINKEDIN_PAGE_SIZE },
+      { from: 0, length: LINKEDIN_PAGE_SIZE },
     ]);
   });
 
@@ -253,7 +257,7 @@ describe("/api/linkedin-posts", () => {
     expect(await response.text()).toBe("");
   });
 
-  it.each(["start=-1", "start=abc", "start=1.5", "start=", "start=1001", "start=9999999", "count=0", "count=51", "count=x", "count=", "start=0&count=-5"])(
+  it.each(["from=-1", "from=abc", "from=1.5", "from=", "from=1001", "from=9999999", "length=0", "length=21", "length=x", "length=", "from=0&length=-5"])(
     "refuses the query %s without asking LinkedIn",
     async query => {
       const response = await get(`/api/linkedin-posts?${query}`);
@@ -266,17 +270,19 @@ describe("/api/linkedin-posts", () => {
     },
   );
 
-  it.each(["start=0", "start=1000", "count=1", "count=50", "start=30&count=10"])("accepts the query %s", async query => {
+  it.each(["from=0", "from=1000", "length=1", "length=20", "from=30&length=10"])("accepts the query %s", async query => {
     expect((await get(`/api/linkedin-posts?${query}`)).status).toBe(200);
   });
 
-  it("answers 503, kept by nobody, when the posts could not be read", async () => {
-    getLinkedinPosts.mockResolvedValueOnce(null);
+  it("answers 503, kept by nobody, when the posts could not be read, and says why in the logs only", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    getLinkedinPosts.mockRejectedValueOnce(new Error("LinkedIn responded 401: token expired"));
 
     const response = await get("/api/linkedin-posts");
 
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "unavailable" });
+    expect(warn).toHaveBeenCalledWith("News: the LinkedIn posts could not be read (LinkedIn responded 401: token expired).");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("Netlify-CDN-Cache-Control")).toBeNull();
   });
@@ -320,12 +326,10 @@ describe("errors", () => {
     expect(console.error).toHaveBeenCalledWith(failure);
   });
 
-  it("answers 500, without the detail, when the posts cannot be read", async () => {
+  it("shows nothing of the reason when the posts cannot be read", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     getLinkedinPosts.mockRejectedValueOnce(new Error("boom"));
 
-    const response = await get("/api/linkedin-posts");
-
-    expect(response.status).toBe(500);
-    expect(await response.text()).not.toContain("boom");
+    expect(await (await get("/api/linkedin-posts")).text()).not.toContain("boom");
   });
 });

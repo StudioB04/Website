@@ -1,38 +1,55 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLinkedinData, createLinkedinPage, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
-import type { LinkedinData } from "@/linkedin";
+import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import type { PageData } from "@/pageData";
 
 const fetchMock = vi.fn<typeof fetch>();
 const asked = () => fetchMock.mock.calls.map(([input]) => String(input));
-const respondWith = (data: LinkedinData | null) => new Response(JSON.stringify(data));
 
-/** Answers `/api/linkedin-posts?start=…` as the server would, with `total` posts, 2 per page. */
-function serve(total = 5, count = 2) {
-  fetchMock.mockImplementation(async input =>
-    respondWith(createLinkedinPage(Number(new URL(String(input), "https://example.com").searchParams.get("start")), count, total)),
-  );
+/** Answers `/api/linkedin-posts?from=…&length=…` as the server would, with `totalCount` posts in all. */
+function serve(totalCount = 25) {
+  fetchMock.mockImplementation(async input => {
+    const { searchParams } = new URL(String(input), "https://example.com");
+    const from = Number(searchParams.get("from"));
+    const length = Number(searchParams.get("length"));
+
+    return new Response(JSON.stringify(createLinkedinPageMock({ from, length, totalCount })));
+  });
 }
 
-/** The pages already loaded are kept in the module from one mount to the next: each test loads it anew, with the `@/pageData` context that goes with it. */
+/** An answer that the test gives when it wants, to look at what the hook does in the meantime. */
+function defer() {
+  let resolve!: (response: Response) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<Response>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+
+  return { promise, resolve, reject };
+}
+
+/** The posts already loaded are kept in the module from one mount to the next: each test loads it anew, with the `@/pageData` context that goes with it. */
 async function renderUseLinkedinPosts(data: PageData = {}) {
   vi.resetModules();
-  const { useLinkedinPosts } = await import("./useLinkedinPosts");
+  const { useLinkedinPosts, forgetLinkedinPosts } = await import("./useLinkedinPosts");
   const { PageDataProvider } = await import("@/pageData");
   const wrapper = ({ children }: { children: ReactNode }) => <PageDataProvider data={data}>{children}</PageDataProvider>;
 
-  return { ...renderHook(() => useLinkedinPosts(), { wrapper }), useLinkedinPosts, wrapper };
+  return { ...renderHook(() => useLinkedinPosts(), { wrapper }), useLinkedinPosts, forgetLinkedinPosts, wrapper, PageDataProvider };
 }
 
-/** The result of the hook once the page is ready: the test fails otherwise. */
-function ready(result: { current: Awaited<ReturnType<typeof renderUseLinkedinPosts>>["result"]["current"] }) {
-  if (result.current.status !== "ready") throw new Error(`Posts ${result.current.status}`);
-  return result.current;
-}
+type Hook = Awaited<ReturnType<typeof renderUseLinkedinPosts>>["result"];
 
-const ids = (data: LinkedinData) => data.posts.elements.map(post => post.id);
+/** Asks for more posts and waits for the end of the request. */
+async function loadMore(result: Hook) {
+  if (!result.current.loadMore) throw new Error("No more posts to ask for");
+  const more = result.current.loadMore;
+
+  await act(async () => more());
+  await waitFor(() => expect(result.current.pending).toBe(false));
+}
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -44,299 +61,262 @@ afterEach(() => {
 });
 
 describe("useLinkedinPosts", () => {
-  describe("with the first page in the page (arrival on the news page)", () => {
-    it("gives the posts of the page, and what LinkedIn answered besides, without asking for anything", async () => {
-      const images = { results: { "urn:li:image:A": { downloadUrl: "https://example.com/a.jpg" } }, statuses: {}, errors: {} };
-      const data = createLinkedinPage(0, 2, 5, { images });
+  describe("with the first posts in the page (arrival on the news page)", () => {
+    it("gives the posts of the page without asking for anything", async () => {
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
 
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: data });
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: page });
 
-      expect(result.current).toMatchObject({ status: "ready", data, number: 1, pages: 3, first: 1, last: 2, total: 5, pending: false, failed: false });
-      expect(ready(result).data.images).toBe(images);
+      expect(result.current).toMatchObject({ loading: false, posts: page.posts, totalCount: 25, pending: false, failed: false });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("has no previous page on the first page, and a next one when there are more posts", async () => {
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
+    it("offers to load more posts when there are some", async () => {
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
 
-      expect(ready(result).previous).toBeUndefined();
-      expect(ready(result).next).toBeTypeOf("function");
+      expect(result.current.loadMore).toBeTypeOf("function");
     });
 
-    it("has a single page, and no next one, when the posts fit in it", async () => {
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 10, 4) });
+    it("offers nothing more when all the posts are in the page", async () => {
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 4 }) });
 
-      expect(result.current).toMatchObject({ status: "ready", number: 1, pages: 1, first: 1, last: 4, total: 4 });
-      expect(ready(result).next).toBeUndefined();
+      expect(result.current.posts).toHaveLength(4);
+      expect(result.current.loadMore).toBeUndefined();
     });
 
-    it("gives an empty page when there is no post", async () => {
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinData([]) });
+    it("gives no post, and does not ask for any, when there is none", async () => {
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ posts: [] }) });
 
-      expect(result.current).toMatchObject({ status: "ready", pages: 1, total: 0 });
-      expect(ready(result).data.posts.elements).toEqual([]);
+      expect(result.current).toMatchObject({ loading: false, posts: [], totalCount: 0, loadMore: undefined });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("says that the posts are unavailable when the server could not read them, without asking for anything", async () => {
+    it("gives no post, and does not ask for any, when the server could not read them", async () => {
       const { result } = await renderUseLinkedinPosts({ linkedinPosts: null });
 
-      expect(result.current).toEqual({ status: "unavailable" });
+      expect(result.current).toMatchObject({ loading: false, posts: [], totalCount: 0, loadMore: undefined });
       expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("counts the posts it has when LinkedIn gives no paging", async () => {
-      const data = createLinkedinData([createLinkedinPost({ id: "urn:li:share:1" }), createLinkedinPost({ id: "urn:li:share:2" })]);
-
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: data });
-
-      expect(result.current).toMatchObject({ number: 1, pages: 1, first: 1, last: 2, total: 2 });
-      expect(ready(result).next).toBeUndefined();
     });
   });
 
-  describe("without the posts in the page (navigation inside the site)", () => {
-    it("asks the API for the first page", async () => {
-      serve();
+  describe("arriving from another page of the site (no post in the page)", () => {
+    it("asks for the first posts, and says that they are loading meanwhile", async () => {
+      const answer = defer();
+      fetchMock.mockReturnValue(answer.promise);
 
       const { result } = await renderUseLinkedinPosts();
 
-      expect(result.current).toEqual({ status: "loading" });
-      await waitFor(() => expect(result.current.status).toBe("ready"));
-      expect(asked()).toEqual(["/api/linkedin-posts?start=0"]);
-      expect(ids(ready(result).data)).toEqual(["urn:li:share:1", "urn:li:share:2"]);
-    });
+      expect(result.current).toMatchObject({ loading: true, posts: [], loadMore: undefined });
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10"]);
 
-    it("does not ask again when the page is shown again", async () => {
-      serve();
-      const { result, unmount, useLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
-      await waitFor(() => expect(result.current.status).toBe("ready"));
-      unmount();
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
+      await act(async () => answer.resolve(new Response(JSON.stringify(page))));
 
-      const again = renderHook(() => useLinkedinPosts(), { wrapper });
-
-      expect(again.result.current.status).toBe("ready");
-      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(result.current).toMatchObject({ loading: false, posts: page.posts, totalCount: 25 });
+      expect(result.current.loadMore).toBeTypeOf("function");
     });
 
     it.each([
-      { name: "the posts cannot be read (503)", respond: () => fetchMock.mockResolvedValueOnce(new Response('{"error":"unavailable"}', { status: 503 })) },
-      { name: "the API does not exist (the dev server answers with the page)", respond: () => fetchMock.mockResolvedValueOnce(new Response("<html>")) },
-      { name: "the network fails", respond: () => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")) },
-      { name: "the answer is null", respond: () => fetchMock.mockResolvedValueOnce(new Response("null")) },
-    ])("says that the posts are unavailable when $name", async ({ respond }) => {
-      respond();
+      { name: "answers with an error", answer: () => Promise.resolve(new Response('{"error":"unavailable"}', { status: 503 })) },
+      { name: "cannot be reached", answer: () => Promise.reject(new Error("offline")) },
+    ])("gives no post when the API $name", async ({ answer }) => {
+      fetchMock.mockImplementation(answer);
 
       const { result } = await renderUseLinkedinPosts();
 
-      await waitFor(() => expect(result.current).toEqual({ status: "unavailable" }));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current).toMatchObject({ posts: [], totalCount: 0, loadMore: undefined });
     });
 
-    it("tries again on the next visit after a failure", async () => {
-      fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      const { result, unmount, useLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
-      await waitFor(() => expect(result.current.status).toBe("unavailable"));
-      unmount();
+    it("does not ask again when the page renders again", async () => {
       serve();
 
-      const again = renderHook(() => useLinkedinPosts(), { wrapper });
+      const { result, rerender } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      rerender();
 
-      await waitFor(() => expect(again.result.current.status).toBe("ready"));
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it("gives up the request when the page is left, and shows nothing afterwards", async () => {
-      let signal: AbortSignal | null | undefined;
-      fetchMock.mockImplementationOnce((_input, init) => {
-        signal = init?.signal;
-        return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
-      });
-      const { unmount } = await renderUseLinkedinPosts();
-
-      unmount();
-      await act(async () => {});
-
-      expect(signal?.aborted).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe("next and previous pages", () => {
-    it("asks the API for the page that LinkedIn names as the next one, and shows it when it arrives", async () => {
-      serve();
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
+  describe("loading more posts", () => {
+    it("asks for the posts that follow the ones shown, and adds them after these", async () => {
+      serve(25);
+      const { result } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      const first = result.current.posts;
 
-      await act(async () => ready(result).next?.());
+      await loadMore(result);
 
-      expect(asked()).toEqual(["/api/linkedin-posts?start=2"]);
-      expect(result.current).toMatchObject({ status: "ready", number: 2, pages: 3, first: 3, last: 4, total: 5, pending: false });
-      expect(ids(ready(result).data)).toEqual(["urn:li:share:3", "urn:li:share:4"]);
-      expect(ready(result).previous).toBeTypeOf("function");
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10", "/api/linkedin-posts?from=10&length=10"]);
+      expect(result.current.posts).toHaveLength(20);
+      expect(result.current.posts.slice(0, 10)).toEqual(first);
+      expect(result.current.totalCount).toBe(25);
+      expect(result.current.failed).toBe(false);
     });
 
-    it("goes to the end, where there is no next page", async () => {
-      serve();
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
+    it("keeps the posts shown in place and says that more are loading meanwhile", async () => {
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
+      const answer = defer();
+      fetchMock.mockReturnValue(answer.promise);
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: page });
 
-      await act(async () => ready(result).next?.());
-      await act(async () => ready(result).next?.());
+      act(() => result.current.loadMore?.());
 
-      expect(result.current).toMatchObject({ number: 3, pages: 3, first: 5, last: 5, total: 5 });
-      expect(ready(result).next).toBeUndefined();
+      expect(result.current).toMatchObject({ pending: true, loading: false, posts: page.posts });
+
+      await act(async () => answer.resolve(new Response(JSON.stringify(createLinkedinPageMock({ from: 10, length: 10, totalCount: 25 })))));
+
+      expect(result.current.pending).toBe(false);
     });
 
-    it("follows the link of LinkedIn, not the count, when a page has fewer posts than asked for", async () => {
-      const first = createLinkedinPage(0, 3, 6);
-      first.posts.elements.pop();
-      first.posts.paging!.links = [{ rel: "next", href: "/rest/posts?q=author&count=3&start=3" }];
-      fetchMock.mockImplementation(async () => respondWith(createLinkedinPage(3, 3, 6)));
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: first });
+    it("does not ask twice for the same posts while they are loading", async () => {
+      fetchMock.mockReturnValue(defer().promise);
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
 
-      expect(ready(result)).toMatchObject({ first: 1, last: 2 });
+      act(() => result.current.loadMore?.());
+      act(() => result.current.loadMore?.());
 
-      await act(async () => ready(result).next?.());
-
-      expect(asked()).toEqual(["/api/linkedin-posts?start=3"]);
-      expect(result.current).toMatchObject({ first: 4, last: 6 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it("counts from the paging when LinkedIn gives no link, as long as there are posts left", async () => {
-      const first = createLinkedinPage(0, 2, 3);
-      delete first.posts.paging!.links;
-      serve(3);
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: first });
+    it("stops offering more posts once all of them are shown", async () => {
+      serve(14);
+      const { result } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
 
-      await act(async () => ready(result).next?.());
+      await loadMore(result);
 
-      expect(asked()).toEqual(["/api/linkedin-posts?start=2"]);
+      expect(result.current.posts).toHaveLength(14);
+      expect(result.current.loadMore).toBeUndefined();
     });
 
-    it("has no next page when the link of LinkedIn does not name one", async () => {
-      const first = createLinkedinPage(0, 2, 5);
-      first.posts.paging!.links = [{ rel: "next", href: "/rest/posts?q=author&count=2" }];
+    it("does not show a post twice when a new post moved the ranks between two calls", async () => {
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
+      const repeated = page.posts[9];
+      const newer = createLinkedinPostMock();
+      fetchMock.mockResolvedValue(new Response(JSON.stringify({ posts: [repeated, newer], meta: { totalCount: 26, hasPrevious: true, hasNext: false } })));
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: page });
 
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: first });
+      await loadMore(result);
 
-      expect(ready(result).next).toBeUndefined();
+      expect(result.current.posts.map(({ id }) => id)).toEqual([...page.posts.map(({ id }) => id), newer.id]);
+      expect(result.current.totalCount).toBe(26);
     });
 
-    it("has no next page when the paging says that the posts are all there", async () => {
-      const first = createLinkedinPage(0, 2, 2);
-      delete first.posts.paging!.links;
+    it("keeps the posts shown, and tells that the request failed, when the API cannot be reached", async () => {
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
+      fetchMock.mockResolvedValueOnce(new Response("{}", { status: 503 }));
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: page });
 
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: first });
+      await loadMore(result);
 
-      expect(ready(result).next).toBeUndefined();
+      expect(result.current).toMatchObject({ posts: page.posts, pending: false, failed: true });
+      expect(result.current.loadMore).toBeTypeOf("function");
     });
 
-    it("keeps the page in place, and says that the next one is loading, until it arrives", async () => {
-      let answer: (response: Response) => void = () => {};
-      fetchMock.mockReturnValue(new Promise<Response>(resolve => (answer = resolve)));
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
+    it("tries again when asked again, and forgets the failure when it works", async () => {
+      fetchMock.mockResolvedValueOnce(new Response("{}", { status: 503 }));
+      serve(25);
+      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
+      await loadMore(result);
 
-      act(() => ready(result).next?.());
+      await loadMore(result);
 
-      expect(result.current).toMatchObject({ status: "ready", number: 1, pending: true });
-
-      await act(async () => answer(respondWith(createLinkedinPage(2, 2, 5))));
-
-      expect(result.current).toMatchObject({ number: 2, pending: false });
+      expect(result.current).toMatchObject({ failed: false, pending: false });
+      expect(result.current.posts).toHaveLength(20);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=10&length=10", "/api/linkedin-posts?from=10&length=10"]);
     });
+  });
 
-    it("asks for the next page once, whatever the number of clicks while it loads", async () => {
-      let answer: (response: Response) => void = () => {};
-      fetchMock.mockReturnValue(new Promise<Response>(resolve => (answer = resolve)));
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-      const next = ready(result).next;
-
-      act(() => {
-        next?.();
-        next?.();
-      });
-      await act(async () => answer(respondWith(createLinkedinPage(2, 2, 5))));
-
-      expect(fetchMock).toHaveBeenCalledOnce();
-      expect(result.current).toMatchObject({ number: 2 });
-    });
-
-    it("says so, and stays on the page, when the next one cannot be loaded, and tries again at the next click", async () => {
-      fetchMock.mockResolvedValueOnce(new Response("", { status: 502 }));
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-
-      await act(async () => ready(result).next?.());
-
-      expect(result.current).toMatchObject({ status: "ready", number: 1, pending: false, failed: true });
-
-      serve();
-      await act(async () => ready(result).next?.());
-
-      expect(result.current).toMatchObject({ number: 2, failed: false });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it("goes back to the previous page, without asking for it again, and forward again without asking either", async () => {
-      serve();
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-      await act(async () => ready(result).next?.());
-      await act(async () => ready(result).next?.());
-
-      act(() => ready(result).previous?.());
-      expect(result.current).toMatchObject({ number: 2, first: 3, last: 4 });
-
-      act(() => ready(result).previous?.());
-      expect(result.current).toMatchObject({ number: 1, first: 1, last: 2 });
-      expect(ready(result).previous).toBeUndefined();
-
-      act(() => ready(result).next?.());
-      expect(result.current).toMatchObject({ number: 2 });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it("forgets the failure of a next page when going back", async () => {
-      serve();
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-      await act(async () => ready(result).next?.());
-      fetchMock.mockResolvedValueOnce(new Response("", { status: 502 }));
-      await act(async () => ready(result).next?.());
-
-      expect(result.current).toMatchObject({ number: 2, failed: true });
-
-      act(() => ready(result).previous?.());
-
-      expect(result.current).toMatchObject({ number: 1, failed: false });
-    });
-
-    it("gives up the next page when going back while it loads", async () => {
-      let signal: AbortSignal | null | undefined;
-      serve();
-      const { result } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-      await act(async () => ready(result).next?.());
-      fetchMock.mockImplementationOnce((_input, init) => {
-        signal = init?.signal;
-        return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
-      });
-
-      act(() => ready(result).next?.());
-      expect(result.current).toMatchObject({ number: 2, pending: true });
-
-      await act(async () => ready(result).previous?.());
-
-      expect(signal?.aborted).toBe(true);
-      expect(result.current).toMatchObject({ number: 1, pending: false, failed: false });
-    });
-
-    it("gives up the request when the page is left while the next one loads", async () => {
-      let signal: AbortSignal | null | undefined;
-      fetchMock.mockImplementationOnce((_input, init) => {
-        signal = init?.signal;
-        return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
-      });
-      const { result, unmount } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPage(0, 2, 5) });
-
-      act(() => ready(result).next?.());
+  describe("posts kept while the visitor stays on the site", () => {
+    it("gives back all the posts loaded when coming back to the page, without any call", async () => {
+      serve(50);
+      const { result, unmount, useLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      for (let index = 0; index < 4; index++) await loadMore(result);
+      const shown = result.current.posts;
+      expect(shown).toHaveLength(50);
       unmount();
-      await act(async () => {});
+      fetchMock.mockClear();
 
-      expect(signal?.aborted).toBe(true);
+      const back = renderHook(() => useLinkedinPosts(), { wrapper });
+
+      expect(back.result.current).toMatchObject({ loading: false, posts: shown, totalCount: 50, loadMore: undefined });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("goes on with the next posts after coming back", async () => {
+      serve(50);
+      const { result, unmount, useLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await loadMore(result);
+      unmount();
+      fetchMock.mockClear();
+
+      const back = renderHook(() => useLinkedinPosts(), { wrapper });
+      await loadMore(back.result);
+
+      expect(asked()).toEqual(["/api/linkedin-posts?from=20&length=10"]);
+      expect(back.result.current.posts).toHaveLength(30);
+    });
+
+    it("prefers the posts loaded to the first ones written in the page", async () => {
+      serve(25);
+      const { result, unmount, useLinkedinPosts, PageDataProvider } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await loadMore(result);
+      const shown = result.current.posts;
+      unmount();
+
+      const back = renderHook(() => useLinkedinPosts(), {
+        wrapper: ({ children }) => (
+          <PageDataProvider data={{ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) }}>{children}</PageDataProvider>
+        ),
+      });
+
+      expect(back.result.current.posts).toEqual(shown);
+    });
+
+    it("keeps the first posts of the page for the next visit, as the ones loaded", async () => {
+      const { result, unmount, useLinkedinPosts } = await renderUseLinkedinPosts({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
+      const shown = result.current.posts;
+      unmount();
+
+      const back = renderHook(() => useLinkedinPosts());
+
+      expect(back.result.current.posts).toEqual(shown);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps the first posts when the visitor leaves before they arrive", async () => {
+      const answer = defer();
+      fetchMock.mockReturnValue(answer.promise);
+      const { unmount, useLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
+      unmount();
+      const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
+      await act(async () => answer.resolve(new Response(JSON.stringify(page))));
+      fetchMock.mockClear();
+
+      const back = renderHook(() => useLinkedinPosts(), { wrapper });
+
+      expect(back.result.current.posts).toEqual(page.posts);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("forgets the posts loaded with forgetLinkedinPosts", async () => {
+      serve(25);
+      const { result, unmount, useLinkedinPosts, forgetLinkedinPosts, wrapper } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      unmount();
+      forgetLinkedinPosts();
+      fetchMock.mockClear();
+
+      const back = renderHook(() => useLinkedinPosts(), { wrapper });
+
+      expect(back.result.current.loading).toBe(true);
+      await waitFor(() => expect(back.result.current.loading).toBe(false));
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10"]);
     });
   });
 });

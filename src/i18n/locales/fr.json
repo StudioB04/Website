@@ -114,15 +114,10 @@
       "description": "Actualités du studio StudioB04.",
       "loading": "Chargement des actualités…",
       "empty": "Aucune actualité à afficher pour le moment. Retrouvez-nous sur LinkedIn.",
-      "pagination": {
-        "label": "Pagination des actualités",
-        "previous": "Précédent",
-        "next": "Suivant",
-        "page": "Page {{page}} sur {{pages}}",
-        "range": "Posts {{first}} à {{last}} sur {{total}}",
-        "single": "Post {{first}} sur {{total}}",
-        "error": "Les posts suivants n'ont pas pu être chargés. Réessayez dans un instant."
-      },
+      "posted-at": "Publié le {{date}}.",
+      "more": "Voir plus",
+      "shown": "{{shown}} posts affichés sur {{total}}",
+      "error": "Les posts suivants n'ont pas pu être chargés. Réessayez dans un instant.",
       "read": "Lire sur LinkedIn",
       "read-label": "Lire sur LinkedIn : post du {{date}}"
     },
