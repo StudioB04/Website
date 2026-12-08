@@ -21,7 +21,7 @@ let modules: PageModule[] | undefined;
 export function getPageModules(): PageModule[] {
   modules ??= toPageFiles(Object.keys(components)).map(page => {
     const Component = components[page.file];
-    if (!Component) throw new Error(`${page.file} doit exporter un composant par défaut.`);
+    if (!Component) throw new Error(`${page.file} must export a default component.`);
     return { ...page, Component };
   });
 

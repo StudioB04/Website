@@ -33,11 +33,11 @@ const loaded = new Map<number, LinkedinData>();
 async function load(start: number, signal: AbortSignal): Promise<LinkedinData> {
   const response = await fetch(`${POSTS_URL}?start=${start}`, { signal });
 
-  if (!response.ok) throw new Error(`${POSTS_URL} a répondu ${response.status}`);
+  if (!response.ok) throw new Error(`${POSTS_URL} responded ${response.status}`);
 
   const data = (await response.json()) as LinkedinData | null;
 
-  if (!data) throw new Error(`${POSTS_URL} n'a pas répondu de posts`);
+  if (!data) throw new Error(`${POSTS_URL} returned no posts`);
 
   loaded.set(start, data);
 

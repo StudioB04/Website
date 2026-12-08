@@ -180,19 +180,19 @@ describe("getLinkedinPosts", () => {
       expect(data.videos).toEqual(routes["/rest/videos"]);
       expect(data.socialMetadata).toEqual(routes["/rest/socialMetadata"]);
       expect(onWarning).toHaveBeenCalledOnce();
-      expect(onWarning).toHaveBeenCalledWith("Images : LinkedIn a répondu 403 : Accessing this resource is forbidden");
+      expect(onWarning).toHaveBeenCalledWith("Images: LinkedIn responded 403: Accessing this resource is forbidden");
     });
 
     it.each([
-      { path: "/rest/videos", label: "Vidéos" },
-      { path: "/rest/socialMetadata", label: "Réactions et commentaires" },
+      { path: "/rest/videos", label: "Videos" },
+      { path: "/rest/socialMetadata", label: "Reactions and comments" },
     ])("names $label when its call is refused", async ({ path, label }) => {
       serve({ ...routes, [path]: forbidden() });
       const onWarning = vi.fn();
 
       await getLinkedinPosts({ ...options, onWarning });
 
-      expect(onWarning).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${label} : `)));
+      expect(onWarning).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${label}: `)));
     });
 
     it("warns about a failure that is not an answer of LinkedIn (network down, timeout)", async () => {
@@ -204,7 +204,7 @@ describe("getLinkedinPosts", () => {
 
       const data = await getLinkedinPosts({ ...options, onWarning });
 
-      expect(onWarning).toHaveBeenCalledWith("Images : timeout");
+      expect(onWarning).toHaveBeenCalledWith("Images: timeout");
       expect(data).toMatchObject({ images: null, videos: null, socialMetadata: null });
     });
 
@@ -220,19 +220,19 @@ describe("getLinkedinPosts", () => {
       const error = await getLinkedinPosts(options).catch((reason: unknown) => reason);
 
       expect(error).toBeInstanceOf(LinkedinApiError);
-      expect(error).toMatchObject({ status: 401, message: "LinkedIn a répondu 401 : expired" });
+      expect(error).toMatchObject({ status: 401, message: "LinkedIn responded 401: expired" });
       expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it("gives the body of an answer that is not JSON, or nothing when there is none", async () => {
       serve({ "/rest/posts": new Response("Bad gateway", { status: 502 }) });
-      await expect(getLinkedinPosts(options)).rejects.toThrow("LinkedIn a répondu 502 : Bad gateway");
+      await expect(getLinkedinPosts(options)).rejects.toThrow("LinkedIn responded 502: Bad gateway");
 
       serve({ "/rest/posts": new Response('{"code":"X"}', { status: 500 }) });
-      await expect(getLinkedinPosts(options)).rejects.toThrow('LinkedIn a répondu 500 : {"code":"X"}');
+      await expect(getLinkedinPosts(options)).rejects.toThrow('LinkedIn responded 500: {"code":"X"}');
 
       serve({ "/rest/posts": new Response("", { status: 403 }) });
-      await expect(getLinkedinPosts(options)).rejects.toThrow(/^LinkedIn a répondu 403$/);
+      await expect(getLinkedinPosts(options)).rejects.toThrow(/^LinkedIn responded 403$/);
     });
   });
 });

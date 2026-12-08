@@ -11,22 +11,22 @@ interface Call {
 }
 
 interface Setup {
-  /** Réponses de `git`, par arguments joints par un espace : celles qui ne sont pas données sont celles d'un dépôt en ordre. */
+  /** Answers of `git`, by arguments joined with a space: the ones not given are those of a repository in order. */
   git?: Record<string, string>;
   env?: Record<string, string | undefined>;
   answer?: string;
-  /** Début de la commande (`npm run build`, `npx`…) qui échoue. */
+  /** Start of the command (`npm run build`, `npx`…) that fails. */
   failing?: string;
 }
 
-/** Un `Io` qui note ce qu'on lui demande de lancer et ne lance rien. */
+/** An `Io` that notes what it is asked to run and runs nothing. */
 function createIo({ git = {}, env = { LINKEDIN_ACCESS_TOKEN: TOKEN, LINKEDIN_AUTHOR: AUTHOR }, answer = "prod", failing }: Setup = {}) {
   const gitAnswers: Record<string, string> = {
     "branch --show-current": "main",
     "status --porcelain": "",
     "rev-parse HEAD": "abc1234",
     "rev-parse origin/main": "abc1234",
-    "log -1 --format=%h %s": "abc1234 Ajoute les actualités",
+    "log -1 --format=%h %s": "abc1234 Add the news page",
     ...git,
   };
   const calls: Call[] = [];
@@ -74,7 +74,7 @@ describe("deploy", () => {
     it("refuses to deploy changes that are not committed", async () => {
       const { io, calls } = createIo({ git: { "status --porcelain": " M src/App.tsx" } });
 
-      await expect(deploy("preprod", io)).rejects.toThrow("pas commités");
+      await expect(deploy("preprod", io)).rejects.toThrow("uncommitted changes");
 
       expect(calls).toEqual([]);
     });
@@ -100,7 +100,7 @@ describe("deploy", () => {
     it("names both when both are missing", async () => {
       const { io } = createIo({ env: {} });
 
-      await expect(deploy("prod", io)).rejects.toThrow(`${SECRETS[0]} et ${SECRETS[1]}`);
+      await expect(deploy("prod", io)).rejects.toThrow(`${SECRETS[0]} and ${SECRETS[1]}`);
     });
   });
 
@@ -127,7 +127,7 @@ describe("deploy", () => {
       await deploy("preprod", io);
 
       const args = deployArgs(calls) ?? [];
-      expect(args[args.indexOf("--message") + 1]).toBe("abc1234 Ajoute les actualités");
+      expect(args[args.indexOf("--message") + 1]).toBe("abc1234 Add the news page");
     });
 
     it("hands the LinkedIn variables to the function with this deploy only, as secrets", async () => {
@@ -145,7 +145,7 @@ describe("deploy", () => {
 
       await deploy("preprod", io);
 
-      expect(logs.at(-1)).toContain("abc1234 Ajoute les actualités : préprod déployée, non indexée");
+      expect(logs.at(-1)).toContain("abc1234 Add the news page: preprod deployed, not indexed");
     });
   });
 
@@ -178,7 +178,7 @@ describe("deploy", () => {
     it.each(["", "oui", "PROD", "preprod"])("deploys nothing when the answer is %j", async answer => {
       const { io, calls } = createIo({ answer });
 
-      await expect(deploy("prod", io)).rejects.toThrow("annulée");
+      await expect(deploy("prod", io)).rejects.toThrow("cancelled");
 
       expect(deployArgs(calls)).toBeUndefined();
     });
@@ -200,7 +200,7 @@ describe("deploy", () => {
     ])("stops after %s and deploys nothing", async (failing, notRun) => {
       const { io, calls } = createIo({ failing });
 
-      await expect(deploy("preprod", io)).rejects.toThrow("rien n'a été déployé");
+      await expect(deploy("preprod", io)).rejects.toThrow("nothing was deployed");
 
       for (const command of notRun) {
         expect(commands(calls).some(call => call.startsWith(command))).toBe(false);

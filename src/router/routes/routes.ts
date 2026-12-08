@@ -34,7 +34,7 @@ function toPath(slug: string, locale: Locale): string {
 /** Adresse complète d'une page dans une langue : `/print/global/` en français, `/en/print/global/` en anglais. Un identifiant sans page est une erreur. */
 export function getPath(pageId: string, locale: Locale): string {
   const page = getPages().find(({ id }) => id === pageId);
-  if (!page) throw new Error(`Aucune page « ${pageId} » dans src/pages.`);
+  if (!page) throw new Error(`No page "${pageId}" in src/pages.`);
 
   return toPath(page.slug, locale);
 }

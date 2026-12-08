@@ -52,7 +52,7 @@ export function toPageFiles(files: string[]): PageFile[] {
   const seen = new Map<string, string>();
   for (const { id, file } of pages) {
     const other = seen.get(id);
-    if (other !== undefined) throw new Error(`Deux fichiers définissent la même page « ${id} » : ${other} et ${file}.`);
+    if (other !== undefined) throw new Error(`Two files define the same page "${id}": ${other} and ${file}.`);
     seen.set(id, file);
   }
 

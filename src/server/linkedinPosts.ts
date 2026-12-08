@@ -38,7 +38,7 @@ async function read({ start = 0, count = LINKEDIN_DEFAULT_COUNT }: LinkedinPage)
   const { LINKEDIN_ACCESS_TOKEN: accessToken, LINKEDIN_AUTHOR: author } = process.env;
 
   if (!accessToken || !author) {
-    console.warn("Actualités : LINKEDIN_ACCESS_TOKEN ou LINKEDIN_AUTHOR manque, la page est rendue sans posts.");
+    console.warn("News: LINKEDIN_ACCESS_TOKEN or LINKEDIN_AUTHOR is missing, the page is rendered without posts.");
     return null;
   }
 
@@ -49,10 +49,10 @@ async function read({ start = 0, count = LINKEDIN_DEFAULT_COUNT }: LinkedinPage)
       start,
       count,
       signal: AbortSignal.timeout(LINKEDIN_TIMEOUT),
-      onWarning: message => console.warn(`Actualités : ${message}`),
+      onWarning: message => console.warn(`News: ${message}`),
     });
   } catch (error) {
-    console.warn(`Actualités : les posts LinkedIn n'ont pas pu être lus (${error instanceof Error ? error.message : String(error)}).`);
+    console.warn(`News: the LinkedIn posts could not be read (${error instanceof Error ? error.message : String(error)}).`);
     return null;
   }
 }

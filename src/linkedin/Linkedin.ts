@@ -28,7 +28,7 @@ export class LinkedinApiError extends Error {
   readonly status: number;
 
   constructor(status: number, detail: string) {
-    super(`LinkedIn a répondu ${status}${detail ? ` : ${detail}` : ""}`);
+    super(`LinkedIn responded ${status}${detail ? `: ${detail}` : ""}`);
     this.name = "LinkedinApiError";
     this.status = status;
   }
@@ -82,7 +82,7 @@ async function attempt<T>(label: string, read: () => Promise<T>, onWarning: Link
   try {
     return await read();
   } catch (error) {
-    onWarning?.(`${label} : ${error instanceof Error ? error.message : String(error)}`);
+    onWarning?.(`${label}: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
@@ -114,8 +114,8 @@ export async function getLinkedinPosts({
 
   const [images, videos, socialMetadata] = await Promise.all([
     attempt("Images", () => getBatch<LinkedinAsset>("images", idsOf("image"), options), onWarning),
-    attempt("Vidéos", () => getBatch<LinkedinAsset>("videos", idsOf("video"), options), onWarning),
-    attempt("Réactions et commentaires", () => getBatch<LinkedinSocialMetadata>("socialMetadata", postIds, options), onWarning),
+    attempt("Videos", () => getBatch<LinkedinAsset>("videos", idsOf("video"), options), onWarning),
+    attempt("Reactions and comments", () => getBatch<LinkedinSocialMetadata>("socialMetadata", postIds, options), onWarning),
   ]);
 
   return { posts, images, videos, socialMetadata };

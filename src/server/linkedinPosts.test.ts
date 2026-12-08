@@ -61,8 +61,8 @@ describe("loadLinkedinPosts", () => {
     const { signal, onWarning } = getLinkedinPosts.mock.calls[0][0];
     expect(signal).toBeInstanceOf(AbortSignal);
 
-    onWarning?.("Images : refusé");
-    expect(warn).toHaveBeenCalledWith("Actualités : Images : refusé");
+    onWarning?.("Images: refused");
+    expect(warn).toHaveBeenCalledWith("News: Images: refused");
   });
 
   it.each(["LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AUTHOR"])("gives null, with a warning and without asking LinkedIn, when %s is missing", async name => {
@@ -72,11 +72,11 @@ describe("loadLinkedinPosts", () => {
     await expect(loadLinkedinPosts()).resolves.toBeNull();
 
     expect(getLinkedinPosts).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("LINKEDIN_ACCESS_TOKEN ou LINKEDIN_AUTHOR manque"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("LINKEDIN_ACCESS_TOKEN or LINKEDIN_AUTHOR is missing"));
   });
 
   it("gives null, with a warning that does not contain the token, when LinkedIn refuses", async () => {
-    getLinkedinPosts.mockRejectedValue(new Error("LinkedIn a répondu 401 : token expiré"));
+    getLinkedinPosts.mockRejectedValue(new Error("LinkedIn responded 401: token expired"));
     const loadLinkedinPosts = await load();
 
     await expect(loadLinkedinPosts()).resolves.toBeNull();
@@ -119,7 +119,7 @@ describe("loadLinkedinPosts", () => {
     });
 
     it("keeps a failure for one minute only, so a refused token is not asked again for every visitor", async () => {
-      getLinkedinPosts.mockRejectedValueOnce(new Error("LinkedIn a répondu 500"));
+      getLinkedinPosts.mockRejectedValueOnce(new Error("LinkedIn responded 500"));
       const loadLinkedinPosts = await load();
 
       await expect(loadLinkedinPosts()).resolves.toBeNull();

@@ -55,7 +55,7 @@ describe("toPageFiles", () => {
   });
 
   it("refuses two files that define the same page", () => {
-    expect(() => toPageFiles(["/src/pages/Print/Print.tsx", "/src/pages/print/print.tsx"])).toThrow(/même page « print »/);
+    expect(() => toPageFiles(["/src/pages/Print/Print.tsx", "/src/pages/print/print.tsx"])).toThrow(/same page "print"/);
   });
 });
 

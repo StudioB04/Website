@@ -1,109 +1,109 @@
 /**
- * @fileoverview Déploie le site sur Netlify depuis cette machine : `npm run deploy:preprod` ou `npm run deploy:prod`.
+ * @fileoverview Deploys the site to Netlify from this machine: `npm run deploy:preprod` or `npm run deploy:prod`.
  *
- * Le site est construit ici, puis envoyé avec le CLI de Netlify (`netlify deploy`) : Netlify ne reconstruit rien.
- * Avant de construire, le script vérifie qu'on déploie bien ce qui est dans Git (branche `main`, rien à commiter, `main` poussée), puis il lance
- * `typecheck` et les tests. Les posts LinkedIn viennent de `LINKEDIN_ACCESS_TOKEN` et `LINKEDIN_AUTHOR`, lus dans `.env.local` et transmis à la fonction
- * avec ce seul déploiement : rien à régler dans Netlify.
+ * The site is built here, then uploaded with the Netlify CLI (`netlify deploy`): Netlify builds nothing.
+ * Before building, the script checks that what gets deployed is what is in Git (branch `main`, nothing to commit, `main` pushed), then runs
+ * `typecheck` and the tests. The LinkedIn posts come from `LINKEDIN_ACCESS_TOKEN` and `LINKEDIN_AUTHOR`, read from `.env.local` and handed to the function
+ * with this deploy only: nothing to set in Netlify.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
 
-/** Nom du projet Netlify (app.netlify.com/projects/studiob04). */
+/** Name of the Netlify project (app.netlify.com/projects/studiob04). */
 export const SITE = "studiob04";
 
-/** Variables que la fonction lit à l'exécution : le déploiement s'arrête si l'une manque, car la page Actualités serait vide. */
+/** Variables the function reads at run time: the deploy stops if one is missing, because the news page would be empty. */
 export const SECRETS = ["LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AUTHOR"] as const;
 
-/** Branche Git d'où l'on déploie. */
+/** Git branch the deploys start from. */
 export const BRANCH = "main";
 
 /**
- * Les deux cibles. `siteUrl` et `noindex` sont figés dans le build (`VITE_SITE_URL`, `VITE_NOINDEX`) : la préprod et la production ont chacune le leur.
- * La préprod est un déploiement « brouillon » de Netlify, avec un nom d'adresse fixe (`--alias`) : chaque déploiement remplace le précédent.
+ * The two targets. `siteUrl` and `noindex` are frozen into the build (`VITE_SITE_URL`, `VITE_NOINDEX`): preprod and production each have their own.
+ * Preprod is a Netlify draft deploy under a fixed address (`--alias`): each deploy replaces the previous one.
  */
 export const TARGETS = {
-  preprod: { label: "préprod", siteUrl: `https://preprod--${SITE}.netlify.app`, noindex: true, deployArgs: ["--alias", "preprod"] },
+  preprod: { label: "preprod", siteUrl: `https://preprod--${SITE}.netlify.app`, noindex: true, deployArgs: ["--alias", "preprod"] },
   prod: { label: "production", siteUrl: "https://www.studiob04.fr", noindex: false, deployArgs: ["--prod"] },
 } as const;
 
 export type TargetName = keyof typeof TARGETS;
 
-/** Ce que le script demande à la machine. Isolé dans un objet pour que les tests le remplacent. */
+/** What the script asks of the machine. Kept in one object so the tests can replace it. */
 export interface Io {
-  /** Variables d'environnement, `.env.local` comprise. */
+  /** Environment variables, `.env.local` included. */
   env: Record<string, string | undefined>;
-  /** Affiche une ligne. */
+  /** Prints a line. */
   log(message: string): void;
-  /** Lance une commande en affichant sa sortie, avec des variables en plus ; renvoie son code de sortie. */
+  /** Runs a command and prints its output, with extra variables; returns its exit code. */
   run(command: string, args: string[], env?: Record<string, string>): number;
-  /** Lance une commande et renvoie sa sortie ; lève une erreur si elle échoue. */
+  /** Runs a command and returns its output; throws if it fails. */
   read(command: string, args: string[]): string;
-  /** Pose une question et renvoie la réponse. */
+  /** Asks a question and returns the answer. */
   ask(question: string): Promise<string>;
 }
 
-/** Une raison de ne pas déployer : son message est montré tel quel. */
+/** A reason not to deploy: its message is shown as it is. */
 export class DeployError extends Error {}
 
-/** Lance une commande, et arrête le déploiement si elle échoue. `label` est ce qu'on montre : jamais les arguments, qui peuvent contenir un jeton. */
+/** Runs a command, and stops the deploy if it fails. `label` is what gets printed: never the arguments, which can hold a token. */
 function runOrFail(io: Io, label: string, command: string, args: string[], env?: Record<string, string>) {
   io.log(`\n▶ ${label}`);
   if (io.run(command, args, env) !== 0) {
-    throw new DeployError(`${label} a échoué : rien n'a été déployé.`);
+    throw new DeployError(`${label} failed: nothing was deployed.`);
   }
 }
 
-/** On ne déploie que du code qui est dans Git : sur `main`, sans changement en cours, et poussé. */
+/** Only code that is in Git gets deployed: on `main`, with no change in progress, and pushed. */
 function checkRepository(io: Io) {
   const branch = io.read("git", ["branch", "--show-current"]);
   if (branch !== BRANCH) {
-    throw new DeployError(`Tu es sur la branche « ${branch} » : on déploie depuis ${BRANCH}.`);
+    throw new DeployError(`You are on branch "${branch}": deploys start from ${BRANCH}.`);
   }
   if (io.read("git", ["status", "--porcelain"])) {
-    throw new DeployError("Des changements ne sont pas commités : commite-les avant de déployer.");
+    throw new DeployError("There are uncommitted changes: commit them before deploying.");
   }
   io.run("git", ["fetch", "origin", BRANCH, "--quiet"]);
   if (io.read("git", ["rev-parse", "HEAD"]) !== io.read("git", ["rev-parse", `origin/${BRANCH}`])) {
-    throw new DeployError(`${BRANCH} n'est pas identique à origin/${BRANCH} : fais un push (ou un pull) avant de déployer.`);
+    throw new DeployError(`${BRANCH} is not the same as origin/${BRANCH}: push (or pull) before deploying.`);
   }
 }
 
-/** Les valeurs de `SECRETS`, ou une erreur qui nomme celles qui manquent. */
+/** The values of `SECRETS`, or an error naming the ones that are missing. */
 function readSecrets(io: Io) {
   const missing = SECRETS.filter(name => !io.env[name]);
   if (missing.length > 0) {
-    throw new DeployError(`Il manque ${missing.join(" et ")} dans .env.local : sans eux, la page Actualités serait vide.`);
+    throw new DeployError(`Missing ${missing.join(" and ")} in .env.local: without them the news page would have no posts.`);
   }
   return SECRETS.map(name => [name, io.env[name] as string] as const);
 }
 
 /**
- * Déploie la cible `name` (`preprod` ou `prod`). Les étapes, dans l'ordre : Git, secrets, `typecheck`, tests, build, confirmation (production seulement), envoi.
- * @throws {DeployError} dès qu'une étape refuse : rien n'est alors envoyé à Netlify.
+ * Deploys the target `name` (`preprod` or `prod`). The steps, in order: Git, secrets, `typecheck`, tests, build, confirmation (production only), upload.
+ * @throws {DeployError} as soon as a step refuses: nothing is then sent to Netlify.
  */
 export async function deploy(name: string | undefined, io: Io) {
   if (!name || !Object.hasOwn(TARGETS, name)) {
-    throw new DeployError("Choisis la cible : `npm run deploy:preprod` ou `npm run deploy:prod`.");
+    throw new DeployError("Choose a target: `npm run deploy:preprod` or `npm run deploy:prod`.");
   }
   const target = TARGETS[name as TargetName];
 
   checkRepository(io);
   const secrets = readSecrets(io);
 
-  runOrFail(io, "Vérification des types", "npm", ["run", "typecheck"]);
+  runOrFail(io, "Type check", "npm", ["run", "typecheck"]);
   runOrFail(io, "Tests", "npm", ["run", "test:run"]);
-  runOrFail(io, `Build pour ${target.label} (${target.siteUrl})`, "npm", ["run", "build"], {
+  runOrFail(io, `Build for ${target.label} (${target.siteUrl})`, "npm", ["run", "build"], {
     VITE_SITE_URL: target.siteUrl,
     VITE_NOINDEX: String(target.noindex),
   });
 
   if (name === "prod") {
-    const answer = await io.ask("\nMettre ce build en production ? Taper « prod » pour confirmer : ");
+    const answer = await io.ask('\nPut this build in production? Type "prod" to confirm: ');
     if (answer.trim() !== "prod") {
-      throw new DeployError("Mise en production annulée : rien n'a été déployé.");
+      throw new DeployError("Production deploy cancelled: nothing was deployed.");
     }
   }
 
@@ -122,18 +122,16 @@ export async function deploy(name: string | undefined, io: Io) {
     "--message",
     message,
   ];
-  runOrFail(io, `Envoi sur Netlify (${target.label})`, "npx", [
+  runOrFail(io, `Upload to Netlify (${target.label})`, "npx", [
     ...args,
     ...target.deployArgs,
     ...secrets.flatMap(([key, value]) => ["--secret-env", `${key}=${value}`]),
   ]);
 
-  io.log(
-    `\n✓ ${message} : ${target.label} déployée${target.noindex ? ", non indexée par les moteurs de recherche" : ""}. L'adresse du déploiement est affichée plus haut.`,
-  );
+  io.log(`\n✓ ${message}: ${target.label} deployed${target.noindex ? ", not indexed by search engines" : ""}. The deploy address is printed above.`);
 }
 
-/** Les vraies commandes, avec les variables de `.env.local`. */
+/** The real commands, with the variables of `.env.local`. */
 function createIo(): Io {
   if (existsSync(".env.local")) {
     process.loadEnvFile(".env.local");
@@ -145,7 +143,7 @@ function createIo(): Io {
     read(command, args) {
       const result = spawnSync(command, args, { encoding: "utf8" });
       if (result.status !== 0) {
-        throw new DeployError(`« ${command} ${args.join(" ")} » a échoué : ${result.stderr.trim() || "aucune explication"}`);
+        throw new DeployError(`"${command} ${args.join(" ")}" failed: ${result.stderr.trim() || "no details"}`);
       }
       return result.stdout.trim();
     },

@@ -17,7 +17,7 @@ describe("routes", () => {
   });
 
   it("refuses an id that is not a page", () => {
-    expect(() => getPath("unknown", "fr")).toThrow(/Aucune page « unknown »/);
+    expect(() => getPath("unknown", "fr")).toThrow(/No page "unknown"/);
   });
 
   it("returns the alternate path of a page in every locale", () => {

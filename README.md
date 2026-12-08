@@ -1,3 +1,5 @@
+[![Netlify Status](https://api.netlify.com/api/v1/badges/12d1512b-da53-4f5e-9598-622143a2b0e6/deploy-status)](https://app.netlify.com/projects/studiob04/deploys)
+
 # Site StudioB04
 
 Site vitrine bilingue (français / anglais) de StudioB04.
@@ -223,16 +225,16 @@ Les posts viennent de l'API de LinkedIn, lue **par le serveur, à l'exécution**
 
 **Ce que renvoie `getLinkedinPosts`** : les réponses de LinkedIn, **sans aucune conversion** (mêmes noms, mêmes valeurs : `commentary`, `createdAt` en millisecondes, `content`…). Un seul appel donne la liste des posts ; pour les compléter, le même appel en fait trois autres, en parallèle, sur les identifiants que les posts citent :
 
-| Clé | Appel LinkedIn | Contenu |
-| --- | --- | --- |
-| `posts` | `GET /rest/posts?q=author` | `{ paging, elements }` : les posts, du plus récemment modifié au plus ancien |
-| `images` | `GET /rest/images?ids=List(…)` | `{ results, statuses, errors }`, par URN d'image : `downloadUrl`, `altText`, proportions |
-| `videos` | `GET /rest/videos?ids=List(…)` | idem, par URN de vidéo : `thumbnail`, `duration` |
-| `socialMetadata` | `GET /rest/socialMetadata?ids=List(…)` | idem, par URN de post : `reactionSummaries`, `commentSummary` |
+| Clé              | Appel LinkedIn                         | Contenu                                                                                  |
+| ---------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `posts`          | `GET /rest/posts?q=author`             | `{ paging, elements }` : les posts, du plus récemment modifié au plus ancien             |
+| `images`         | `GET /rest/images?ids=List(…)`         | `{ results, statuses, errors }`, par URN d'image : `downloadUrl`, `altText`, proportions |
+| `videos`         | `GET /rest/videos?ids=List(…)`         | idem, par URN de vidéo : `thumbnail`, `duration`                                         |
+| `socialMetadata` | `GET /rest/socialMetadata?ids=List(…)` | idem, par URN de post : `reactionSummaries`, `commentSummary`                            |
 
 Le code ne trie, ne renomme et ne supprime rien : pour afficher un post, `LinkedinPost` (`src/components/LinkedinPost`) lit `post.content.media.id` (ou `multiImage.images[].id`, `article.thumbnail`) puis cherche cet URN dans `images.results` ou `videos.results`. Il affiche la première image (ou la vignette de la vidéo), la date (`publishedAt`, sinon `createdAt`, écrite en fuseau Europe/Paris pour que le serveur et le navigateur écrivent la même), le texte et un lien vers LinkedIn. Le texte passe par `getCommentaryText` (`src/linkedin/commentary.ts`), seule transformation, à l'affichage : LinkedIn écrit un hashtag `{hashtag|\#|Nom}`, une mention `@[Nom](urn:li:…)` et protège les caractères réservés par un `\` ; le lecteur voit `#Nom`, `Nom` et le caractère. **Cette syntaxe vient de la documentation de LinkedIn : à vérifier avec un vrai post.** Les URN d'images et de vidéos sont envoyés par lots de 20 et les réponses fusionnées.
 
-Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`images: null`…) : un avertissement `Actualités : <Images|Vidéos|Réactions et commentaires> : …` est écrit dans les journaux de la fonction et le reste est gardé. Seul l'échec de la liste des posts lève `LinkedinApiError` (`status`) : la page est alors rendue sans posts. Droits probablement nécessaires, **d'après la documentation de LinkedIn, à vérifier avec votre application** : `r_organization_social` pour la liste, `r_organization_social_feed` pour les réactions et commentaires, et les images ou vidéos peuvent demander un droit publicitaire ou d'écriture (`rw_ads`, `w_organization_social`) ; l'outil de génération de jetons ne propose que ce que l'application a le droit de demander.
+Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`images: null`…) : un avertissement `News: <Images|Videos|Reactions and comments>: …` est écrit dans les journaux de la fonction et le reste est gardé. Seul l'échec de la liste des posts lève `LinkedinApiError` (`status`) : la page est alors rendue sans posts. Droits probablement nécessaires, **d'après la documentation de LinkedIn, à vérifier avec votre application** : `r_organization_social` pour la liste, `r_organization_social_feed` pour les réactions et commentaires, et les images ou vidéos peuvent demander un droit publicitaire ou d'écriture (`rw_ads`, `w_organization_social`) ; l'outil de génération de jetons ne propose que ce que l'application a le droit de demander.
 
 **Les images** : LinkedIn ne donne que des adresses temporaires et signées. Elles sont lues à chaque lecture des posts (toutes les 5 minutes au plus) et le navigateur les charge aussitôt, il n'y a donc **aucune copie des images dans le site**. Une page gardée par le CDN jusqu'à 24 h en « périmé pendant la mise à jour » peut porter des adresses plus anciennes : à surveiller sur la préprod (si des images disparaissent, réduire `stale-while-revalidate` dans `CACHE_HEADERS`, `src/server/handler.ts`).
 
@@ -240,7 +242,7 @@ Un appel complémentaire que LinkedIn refuse ou qui échoue donne `null` (`image
 
 - En local : `npm run dev` n'a pas de posts (pas de serveur Node). Pour les voir : `npm run build`, puis passer les variables au lancement, car `netlify dev` lit celles du site Netlify et pas `.env.local` : `LINKEDIN_ACCESS_TOKEN=… LINKEDIN_AUTHOR=urn:li:organization:… npx netlify dev --dir dist/client`.
 - Sur Netlify : rien à régler dans l'interface. `deploy:preprod` et `deploy:prod` lisent `.env.local` et envoient les deux variables à la fonction, en secrets, **pour ce seul déploiement** : pour changer ou renouveler le jeton, modifier `.env.local` puis redéployer.
-- Jeton absent, expiré ou refusé : le site **ne s'arrête pas**. Il écrit un avertissement (`Actualités : …`) et rend la page sans posts, avec un lien vers la page LinkedIn ; l'API répond 503.
+- Jeton absent, expiré ou refusé : le site **ne s'arrête pas**. Il écrit un avertissement (`News: …`) et rend la page sans posts, avec un lien vers la page LinkedIn ; l'API répond 503.
 - Obtenir un jeton : créer une application sur <https://www.linkedin.com/developers/>, la rattacher à la page LinkedIn de l'entreprise, demander le produit « Community Management API » (LinkedIn le valide), puis générer un jeton avec le droit `r_organization_social` (et ceux que l'outil propose en plus, pour les réactions et les images) en tant qu'administrateur de la page (outil « OAuth token generator » du portail développeurs). Il dure 60 jours : le renouveler avant, sinon la page est rendue sans posts.
 
 ## Hébergement (Netlify)
