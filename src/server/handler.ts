@@ -1,6 +1,6 @@
 /**
- * @fileoverview Le serveur du site : une requête entre, une réponse sort, sans dépendre ni de Netlify ni de Vite. Le rendu, le modèle HTML, la
- * liste des adresses et la lecture des posts LinkedIn sont fournis par l'appelant (`site.ts` pour Netlify, des faux dans les tests).
+ * @fileoverview The site's server: a request comes in, a response goes out, without depending on Netlify or Vite. The rendering, the HTML template,
+ * the list of addresses and the reading of the LinkedIn posts are provided by the caller (`site.ts` for Netlify, fakes in the tests).
  */
 
 import { LINKEDIN_DEFAULT_COUNT } from "@/linkedin";
@@ -11,25 +11,25 @@ export interface RenderResult {
   head: string;
   data: string;
   locale: string;
-  /** 404 pour une adresse sans page : la page d'erreur est rendue quand même. */
+  /** 404 for an address with no page: the error page is rendered all the same. */
   status: number;
 }
 
 export interface HandlerOptions {
-  /** L'`index.html` construit par Vite, avec les repères `<!--app-head-->`, `<!--app-html-->` et `<!--app-data-->`. */
+  /** The `index.html` built by Vite, with the markers `<!--app-head-->`, `<!--app-html-->` and `<!--app-data-->`. */
   template: string;
-  /** `path` commence et finit par `/`. */
+  /** `path` starts and ends with `/`. */
   render: (path: string) => Promise<RenderResult>;
   getAllRoutes: () => { path: string }[];
-  /** Une page de posts LinkedIn pour `/api/linkedin-posts`, ou `null` quand ils n'ont pas pu être lus (jeton absent ou refusé). */
+  /** A page of LinkedIn posts for `/api/linkedin-posts`, or `null` when they could not be read (token missing or refused). */
   getLinkedinPosts: (page: { start: number; count: number }) => Promise<LinkedinData | null>;
-  /** Sans slash final. */
+  /** Without a trailing slash. */
   siteUrl: string;
   /** Preproduction: pages with the noindex tag, an `X-Robots-Tag: noindex` header on every answer, and no sitemap. */
   noindex: boolean;
 }
 
-/** Pour le navigateur : toujours revalider. Pour le CDN de Netlify : garder 5 minutes, puis servir l'ancienne version pendant qu'elle se renouvelle. */
+/** For the browser: always revalidate. For Netlify's CDN: keep for 5 minutes, then serve the old version while it renews. */
 const CACHE_HEADERS = {
   "Cache-Control": "public, max-age=0, must-revalidate",
   "Netlify-CDN-Cache-Control": "public, durable, s-maxage=300, stale-while-revalidate=86400",
@@ -37,7 +37,7 @@ const CACHE_HEADERS = {
 
 const LINKEDIN_POSTS_PATH = "/api/linkedin-posts";
 
-/** LinkedIn compte les posts par rang : au-delà de ces limites, la demande n'a pas de sens, et chaque rang différent serait un appel de plus à LinkedIn. */
+/** LinkedIn counts posts by rank: beyond these limits the request makes no sense, and each different rank would be one more call to LinkedIn. */
 const MAX_START = 1000;
 const MAX_COUNT = 50;
 
@@ -45,12 +45,12 @@ function text(body: string, status: number, type = "text/plain", headers: Record
   return new Response(body, { status, headers: { "Content-Type": `${type}; charset=utf-8`, ...headers } });
 }
 
-/** Une erreur de l'API : jamais gardée par le CDN, pour qu'une page lue trop tôt ou un incident de LinkedIn ne reste pas une heure sur le site. */
+/** An API error: never kept by the CDN, so that a page read too early or a LinkedIn incident does not stay on the site for an hour. */
 function apiError(error: string, status: number): Response {
   return text(JSON.stringify({ error }), status, "application/json", { "Cache-Control": "no-store" });
 }
 
-/** Un entier positif ou nul écrit en chiffres : `fallback` quand le paramètre manque, `null` quand il est invalide ou hors de `[min, max]`. */
+/** A non-negative integer written in digits: `fallback` when the parameter is missing, `null` when it is invalid or outside `[min, max]`. */
 function integerParam(value: string | null, fallback: number, min: number, max: number): number | null {
   if (value === null) return fallback;
   if (!/^\d{1,6}$/.test(value)) return null;
@@ -61,7 +61,7 @@ function integerParam(value: string | null, fallback: number, min: number, max: 
 }
 
 export function createHandler({ template, render, getAllRoutes, getLinkedinPosts, siteUrl, noindex }: HandlerOptions) {
-  /** Les remplacements sont des fonctions : avec une chaîne, `$&` ou `$'` dans un texte (un post, un prix) seraient interprétés par `replace`. */
+  /** The replacements are functions: with a string, `$&` or `$'` in a text (a post, a price) would be interpreted by `replace`. */
   function fillTemplate({ html, head, data, locale }: RenderResult): string {
     return template
       .replace('<html lang="fr">', `<html lang="${locale}">`)
@@ -71,7 +71,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
   }
 
   function robots(): Response {
-    /** Préprod : pas de `Disallow`, sinon la balise noindex ne serait jamais lue. */
+    /** Preprod: no `Disallow`, otherwise the noindex tag would never be read. */
     return text(noindex ? "User-agent: *\nAllow: /\n" : `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`, 200, "text/plain", CACHE_HEADERS);
   }
 
@@ -89,7 +89,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     );
   }
 
-  /** Ce que LinkedIn répond, tel quel (voir `LinkedinData`) : `start` est le rang du premier post, `count` le nombre de posts. */
+  /** What LinkedIn answers, as is (see `LinkedinData`): `start` is the rank of the first post, `count` the number of posts. */
   async function linkedinPosts(params: URLSearchParams): Promise<Response> {
     const start = integerParam(params.get("start"), 0, 0, MAX_START);
     const count = integerParam(params.get("count"), LINKEDIN_DEFAULT_COUNT, 1, MAX_COUNT);
@@ -106,10 +106,10 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     if (pathname === "/sitemap.xml") return sitemap();
     if (pathname === LINKEDIN_POSTS_PATH) return linkedinPosts(new URLSearchParams(search));
 
-    /** Une adresse de fichier qui n'existe pas (le CDN sert ceux qui existent) : inutile de rendre la page d'erreur. */
+    /** A file address that does not exist (the CDN serves those that do): no need to render the error page. */
     if (/\.[^/]+$/.test(pathname)) return text("Not found", 404);
 
-    /** Les slashes de tête sont réduits à un : `//example.com` ne doit pas devenir une redirection vers un autre site. */
+    /** Leading slashes are reduced to one: `//example.com` must not become a redirect to another site. */
     if (!pathname.endsWith("/")) return new Response(null, { status: 301, headers: { Location: `${pathname.replace(/^\/+/, "/")}/${search}` } });
 
     const result = await render(pathname);

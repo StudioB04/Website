@@ -1,8 +1,8 @@
 /**
- * @fileoverview À n'appeler que depuis Node (build, script de pré-rendu, fonction serverless) : le jeton est un secret, et api.linkedin.com
- * refuse les appels depuis un navigateur (CORS). Il est un paramètre, jamais lu ici, pour ne rien embarquer dans le bundle.
+ * @fileoverview To be called from Node only (build, pre-render script, serverless function): the token is a secret, and api.linkedin.com
+ * refuses calls from a browser (CORS). It is a parameter, never read here, so that nothing is embedded in the bundle.
  *
- * Les réponses de LinkedIn sont rendues telles quelles, sans conversion (types dans `Linkedin.type.ts`).
+ * LinkedIn's responses are returned as they are, without conversion (types in `Linkedin.type.ts`).
  */
 
 import type {
@@ -17,10 +17,10 @@ import type {
 
 const LINKEDIN_API_URL = "https://api.linkedin.com";
 
-/** `AAAAMM` : LinkedIn retire les versions les plus anciennes, environ un an après leur sortie. */
+/** `YYYYMM`: LinkedIn removes the oldest versions about a year after their release. */
 export const LINKEDIN_VERSION = "202610";
 
-/** Posts par page de la page Actualités : le serveur n'en lit pas davantage à la fois (une page, un appel à LinkedIn). */
+/** Posts per page of the news page: the server does not read more at a time (one page, one call to LinkedIn). */
 export const LINKEDIN_DEFAULT_COUNT = 10;
 export const LINKEDIN_BATCH_SIZE = 20;
 
@@ -56,12 +56,12 @@ async function request(url: URL, { accessToken, version = LINKEDIN_VERSION, sign
   return response.json();
 }
 
-/** Au format Rest.li : `List(urn%3Ali%3Aimage%3A1,urn%3Ali%3Aimage%3A2)`. Seuls les URN sont encodés, ce que `URLSearchParams` ne sait pas faire. */
+/** In Rest.li format: `List(urn%3Ali%3Aimage%3A1,urn%3Ali%3Aimage%3A2)`. Only the URNs are encoded, which `URLSearchParams` cannot do. */
 function toList(urns: string[]): string {
   return `List(${urns.map(encodeURIComponent).join(",")})`;
 }
 
-/** Par lots de {@link LINKEDIN_BATCH_SIZE} URN : les réponses des lots sont réunies en une seule. */
+/** In batches of {@link LINKEDIN_BATCH_SIZE} URNs: the responses of the batches are merged into one. */
 async function getBatch<T>(resource: string, urns: string[], options: LinkedinRequestOptions): Promise<LinkedinBatch<T>> {
   const batch: LinkedinBatch<T> = { results: {}, statuses: {}, errors: {} };
 
@@ -77,7 +77,7 @@ async function getBatch<T>(resource: string, urns: string[], options: LinkedinRe
   return batch;
 }
 
-/** Un appel refusé ou en échec donne `null`, avec un avertissement : les autres données restent. */
+/** A refused or failed call gives `null`, with a warning: the other data is kept. */
 async function attempt<T>(label: string, read: () => Promise<T>, onWarning: LinkedinPostsOptions["onWarning"]): Promise<T | null> {
   try {
     return await read();
@@ -88,9 +88,9 @@ async function attempt<T>(label: string, read: () => Promise<T>, onWarning: Link
 }
 
 /**
- * Une page de posts, du plus récemment modifié au plus ancien, puis un appel par lot pour ce que la liste ne contient pas : les images, les
- * vidéos, les réactions et les commentaires. Droits probables d'après la documentation de LinkedIn, que seul un essai confirme :
- * `r_organization_social` pour les posts, `rw_ads` ou `w_organization_social` pour les images et vidéos, `r_organization_social_feed` pour les réactions.
+ * A page of posts, from the most recently modified to the oldest, then one call per batch for what the list does not contain: the images, the
+ * videos, the reactions and the comments. Likely permissions according to LinkedIn's documentation, which only a trial confirms:
+ * `r_organization_social` for the posts, `rw_ads` or `w_organization_social` for images and videos, `r_organization_social_feed` for reactions.
  */
 export async function getLinkedinPosts({
   author,

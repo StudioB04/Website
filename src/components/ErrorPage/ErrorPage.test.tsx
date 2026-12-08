@@ -21,7 +21,7 @@ describe("ErrorPage", () => {
     const { container } = renderError(locale, status);
 
     expect(screen.getByRole("heading", { level: 1, name: translate(locale, "pages.error.title", { status }) })).toBeDefined();
-    // Le texte des JSON tient sur plusieurs lignes : chaque ligne se retrouve dans la page, séparée de la suivante par un saut de ligne.
+    /** The JSON text spans several lines: each line is found in the page, separated from the next by a line break. */
     for (const line of translate(locale, "pages.error.text").split("\n")) {
       expect(container.textContent).toContain(line);
     }

@@ -8,8 +8,8 @@ import { findPage, getLocaleFromPath } from "@/router";
 import { loadLinkedinPosts } from "./linkedinPosts";
 
 /**
- * Rend la page de l'adresse `url` : le HTML de `#root`, le `<head>`, le script des données, la langue et le statut (404 quand l'adresse n'a pas de page).
- * La page Actualités est rendue avec la première page de posts LinkedIn, que les moteurs de recherche lisent dans le HTML.
+ * Renders the page at the address `url`: the HTML of `#root`, the `<head>`, the data script, the language and the status (404 when the address
+ * has no page). The news page is rendered with the first page of LinkedIn posts, which search engines read in the HTML.
  */
 export async function render(url: string) {
   const match = findPage(url);

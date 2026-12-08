@@ -10,7 +10,7 @@ vi.mock("@/linkedin", async importOriginal => ({ ...(await importOriginal<typeof
 const data = createLinkedinData([createLinkedinPost({ id: "urn:li:share:1", commentary: "Un" })]);
 const MINUTE = 60_000;
 
-// Les pages lues sont gardées dans le module : chaque test le charge à neuf.
+/** The pages read are kept in the module: each test loads it anew. */
 async function load() {
   vi.resetModules();
   return (await import("./linkedinPosts")).loadLinkedinPosts;

@@ -1,6 +1,6 @@
 /**
- * @fileoverview Les types de ce que LinkedIn envoie, sous ses noms (dates en millisecondes, `commentary`…). Ils décrivent les champs utiles ;
- * ceux qu'ils ne nomment pas sont quand même là (`[field: string]: unknown`).
+ * @fileoverview The types of what LinkedIn sends, under its own names (dates in milliseconds, `commentary`…). They describe the useful fields;
+ * the ones they do not name are still there (`[field: string]: unknown`).
  */
 
 export interface LinkedinRequestOptions {
@@ -10,13 +10,13 @@ export interface LinkedinRequestOptions {
 }
 
 export interface LinkedinPostsOptions extends LinkedinRequestOptions {
-  /** `urn:li:organization:123456` pour une page, `urn:li:person:…` pour un membre. */
+  /** `urn:li:organization:123456` for a page, `urn:li:person:…` for a member. */
   author: string;
-  /** Rang du premier post. */
+  /** Rank of the first post. */
   start?: number;
-  /** De 1 à 100. */
+  /** From 1 to 100. */
   count?: number;
-  /** Reçoit un message quand LinkedIn refuse un des appels de complément (images, vidéos, réactions). */
+  /** Receives a message when LinkedIn refuses one of the supplementary calls (images, videos, reactions). */
   onWarning?: (message: string) => void;
 }
 
@@ -44,7 +44,7 @@ export interface LinkedinPostsResponse {
   elements: LinkedinPost[];
 }
 
-/** Une image ou une vidéo. Ses adresses (`downloadUrl`, `thumbnail`) sont temporaires. */
+/** An image or a video. Its URLs (`downloadUrl`, `thumbnail`) are temporary. */
 export interface LinkedinAsset {
   downloadUrl?: string;
   thumbnail?: string;
@@ -62,14 +62,14 @@ export interface LinkedinSocialMetadata {
   [field: string]: unknown;
 }
 
-/** La réponse d'un appel par lot : les éléments, les statuts et les erreurs, indexés par URN. */
+/** The response of a batch call: the elements, the statuses and the errors, indexed by URN. */
 export interface LinkedinBatch<T> {
   results: Record<string, T>;
   statuses: Record<string, unknown>;
   errors: Record<string, unknown>;
 }
 
-/** Ce que LinkedIn répond, appel par appel. Un champ est `null` quand LinkedIn a refusé l'appel. */
+/** What LinkedIn answers, call by call. A field is `null` when LinkedIn refused the call. */
 export interface LinkedinData {
   posts: LinkedinPostsResponse;
   images: LinkedinBatch<LinkedinAsset> | null;

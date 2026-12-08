@@ -16,7 +16,7 @@ function renderAt(path: string, extra?: ReactNode) {
   );
 }
 
-// Navigation côté client sans passer par l'interface : l'en-tête est provisoire, il n'a ni menu ni sélecteur de langue.
+/** Client-side navigation without going through the interface: the header is temporary, it has neither a menu nor a language selector. */
 function GoTo({ to, children }: { to: string; children: string }) {
   const navigate = useNavigate();
   return <button onClick={() => navigate(to)}>{children}</button>;

@@ -33,20 +33,22 @@ function findText(messages: Messages, key: string): string | undefined {
 }
 
 /**
- * Le texte d'une clé non typée, ou `undefined` s'il n'existe pas (contrairement à `translate`, qui renvoie la clé).
- * Pour les clés construites à l'exécution, comme le libellé d'une page (`pages.print.global.link`).
+ * The text of an untyped key, or `undefined` if it does not exist (unlike `translate`, which returns the key).
+ * For keys built at run time, such as a page label (`pages.print.global.link`).
  */
 export function findMessage(locale: Locale, key: string): string | undefined {
   return findText(dictionaries[locale], key);
 }
 
-// `{{param}}` est remplacé par la valeur de `params.param` ; un marqueur sans valeur reste tel quel.
+/** `{{param}}` is replaced by the value of `params.param`; a placeholder without a value is left as is. */
 function interpolate(text: string, params: TranslationParams): string {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (placeholder, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : placeholder));
 }
 
-// Traduction hors de React (génération du <head>, par exemple) : dans un composant, utiliser `t` de `useI18n()`.
-// Une clé introuvable renvoie la clé elle-même.
+/**
+ * Translation outside React (building the <head>, for example): inside a component, use `t` from `useI18n()`.
+ * A key that cannot be found returns the key itself.
+ */
 export function translate(locale: Locale, key: MessageKey, params: TranslationParams = {}): string {
   const text = findText(dictionaries[locale], key);
   return text === undefined ? key : interpolate(text, params);

@@ -1,27 +1,27 @@
 /**
- * Découverte des pages à partir des chemins de fichiers de `src/pages`.
+ * Discovery of pages from the file paths of `src/pages`.
  *
- * Une page est le fichier `<Dossier>/<Dossier>.tsx` (le nom du fichier est celui de son dossier). Son identifiant est le chemin
- * des dossiers, en camelCase et séparé par des points : `Print/Global/Global.tsx` donne `print.global`, qui est aussi le chemin du
- * bloc de la page dans les JSON de langue (`pages.print.global`). Un dossier peut n'avoir que des sous-dossiers de pages.
+ * A page is the file `<Folder>/<Folder>.tsx` (the file name is that of its folder). Its identifier is the path
+ * of the folders, in camelCase and separated by dots: `Print/Global/Global.tsx` gives `print.global`, which is also the path of the
+ * block of the page in the language JSON files (`pages.print.global`). A folder may contain only subfolders of pages.
  *
- * Aucune dépendance à Vite ni à React : ce module ne reçoit que des chemins, ce qui le rend testable seul.
+ * No dependency on Vite or React: this module only receives paths, which makes it testable on its own.
  */
 
-/** Identifiant de l'accueil : `Home/Home.tsx`, servi à la racine de chaque langue. */
+/** Identifier of the home: `Home/Home.tsx`, served at the root of each language. */
 export const HOME_ID = "home";
 
-// `/src/pages/Print/Global/Global.tsx` : les dossiers parents, puis `Global/Global.tsx` (même nom pour le dossier et le fichier).
+/** `/src/pages/Print/Global/Global.tsx`: the parent folders, then `Global/Global.tsx` (same name for the folder and the file). */
 const PAGE_FILE = /^\/src\/pages\/((?:[^/]+\/)*?)([^/]+)\/\2\.tsx$/;
 
 export interface PageFile {
-  /** Chemin de fichier d'origine (`/src/pages/Print/Global/Global.tsx`). */
+  /** Original file path (`/src/pages/Print/Global/Global.tsx`). */
   file: string;
-  /** Un élément par dossier, en camelCase (`["print", "global"]`). */
+  /** One element per folder, in camelCase (`["print", "global"]`). */
   segments: string[];
-  /** `segments` séparés par des points (`print.global`) : clé de la page dans les JSON de langue. */
+  /** `segments` joined by dots (`print.global`): the key of the page in the language JSON files. */
   id: string;
-  /** Adresse de la page, la même dans toutes les langues : un élément par dossier, en kebab-case, sans slash de bord (`print/trade-shows`). Vide pour l'accueil. */
+  /** Address of the page, the same in every language: one element per folder, in kebab-case, without edge slashes (`print/trade-shows`). Empty for the home. */
   slug: string;
 }
 
@@ -29,12 +29,12 @@ export function lowerFirst(name: string): string {
   return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-/** `tradeShows` → `trade-shows` : l'adresse d'un dossier. */
+/** `tradeShows` → `trade-shows`: the address of a folder. */
 export function toKebabCase(key: string): string {
   return key.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }
 
-/** Lit un chemin de fichier : renvoie la page qu'il définit, ou `null` s'il n'est pas une page (test, helper, style…). */
+/** Reads a file path: returns the page it defines, or `null` if it is not a page (test, helper, style…). */
 export function parsePageFile(file: string): PageFile | null {
   const match = PAGE_FILE.exec(file);
   if (!match) return null;
@@ -45,7 +45,7 @@ export function parsePageFile(file: string): PageFile | null {
   return { file, segments, id: segments.join("."), slug: isHome ? "" : segments.map(toKebabCase).join("/") };
 }
 
-/** Les pages d'une liste de chemins de fichiers, l'accueil en premier puis par ordre alphabétique. Deux fichiers pour une même page : erreur. */
+/** The pages of a list of file paths, the home first then in alphabetical order. Two files for the same page: error. */
 export function toPageFiles(files: string[]): PageFile[] {
   const pages = files.flatMap(file => parsePageFile(file) ?? []);
 

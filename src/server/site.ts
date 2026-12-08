@@ -1,6 +1,6 @@
 /**
- * @fileoverview La fonction Netlify qui sert toutes les pages. `vite build --ssr` en fait un seul fichier, `netlify/functions/site.js`, qui
- * contient le code du site et l'`index.html` construit juste avant par `build:client`.
+ * @fileoverview The Netlify function that serves every page. `vite build --ssr` turns it into a single file, `netlify/functions/site.js`, which
+ * contains the code of the site and the `index.html` built just before by `build:client`.
  */
 
 import template from "../../dist/client/index.html?raw";
@@ -14,5 +14,5 @@ const handle = createHandler({ template, render, getAllRoutes, getLinkedinPosts:
 
 export default (request: Request) => handle(request);
 
-/** Les fichiers de `dist/client` (scripts, styles, images) passent avant la fonction : `dist/client/index.html` n'est donc pas publié. */
+/** The files of `dist/client` (scripts, styles, images) go before the function: `dist/client/index.html` is therefore not published. */
 export const config = { path: "/*", preferStatic: true };

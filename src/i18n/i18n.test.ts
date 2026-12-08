@@ -29,7 +29,7 @@ describe("i18n", () => {
     expect(strings.every((value) => value.length > 0)).toBe(true);
   });
 
-  // Aucun texte n'a de paramètre pour l'instant (la syntaxe est testée dans `translate`) : ces contrôles gardent l'avenir.
+  /** No text has a parameter for now (the syntax is tested in `translate`): these checks guard against future texts. */
   const placeholders = (value: unknown, path = ""): Array<[string, string[]]> => {
     if (typeof value === "string") return [[path, [...value.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(([, name]) => name).sort()]];
     if (value && typeof value === "object") return Object.entries(value).flatMap(([key, child]) => placeholders(child, `${path}.${key}`));
@@ -57,7 +57,7 @@ describe("i18n", () => {
   });
 });
 
-// Aucun texte du site n'a de paramètre ni n'est vide : ces cas se testent en remplaçant un texte le temps du test.
+/** No site text has a parameter or is empty: these cases are tested by replacing a text for the duration of the test. */
 const sample = dictionaries.fr.pages.home;
 const originalDescription = sample.description;
 

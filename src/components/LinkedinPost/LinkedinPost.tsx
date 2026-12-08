@@ -6,7 +6,7 @@ import type { LinkedinAsset, LinkedinBatch, LinkedinData, LinkedinPost as Linked
 
 import "./LinkedinPost.css";
 
-/** Un post comme LinkedIn l'envoie, avec ce que LinkedIn a répondu d'autre (`images`, `videos`, `socialMetadata`) pour la même page. */
+/** A post as LinkedIn sends it, with what else LinkedIn answered (`images`, `videos`, `socialMetadata`) for the same page. */
 interface LinkedinPostProps extends Partial<Omit<LinkedinData, "posts">> {
   data: LinkedinPostData;
 }
@@ -18,7 +18,7 @@ interface Picture {
 
 const LINKEDIN_URL = "https://www.linkedin.com/feed/update";
 
-/** Les dates de LinkedIn sont en UTC : le fuseau est fixé pour que le serveur et le navigateur écrivent la même date (sinon l'hydratation échoue). */
+/** LinkedIn dates are in UTC: the time zone is fixed so the server and the browser write the same date (otherwise hydration fails). */
 const TIME_ZONE = "Europe/Paris";
 
 function findAsset(assets: LinkedinBatch<LinkedinAsset> | null | undefined, urn: string | undefined): LinkedinAsset | undefined {
@@ -26,8 +26,8 @@ function findAsset(assets: LinkedinBatch<LinkedinAsset> | null | undefined, urn:
 }
 
 /**
- * La première image du post : celle d'un post image, d'un diaporama ou d'un lien, ou la vignette d'une vidéo. Les images et les vidéos ne sont
- * dans le post que par leur URN : leurs adresses sont dans les réponses de complément. Sans adresse (appel refusé, image retirée), pas d'image.
+ * The first image of the post: that of an image post, a multi-image post or a link, or the thumbnail of a video. Images and videos are in the
+ * post only by their URN: their URLs are in the supplementary responses. Without a URL (call refused, image removed), no image.
  */
 function findPicture({ content }: LinkedinPostData, { images, videos }: Pick<LinkedinData, "images" | "videos">): Picture | undefined {
   const candidates = [content?.media, content?.multiImage?.images?.[0], { id: content?.article?.thumbnail, altText: content?.article?.title }];

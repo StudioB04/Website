@@ -19,7 +19,7 @@ function renderAt(path: string, { locale = "fr", ...props }: { locale?: Locale }
   );
 }
 
-// jsdom ne sait pas changer de page : un clic qui n'est pas intercepté par le composant tente une navigation et affiche une erreur.
+/** jsdom cannot change page: a click the component does not intercept attempts a navigation and shows an error. */
 const blockNavigation = (event: Event) => event.preventDefault();
 
 afterEach(() => document.removeEventListener("click", blockNavigation));

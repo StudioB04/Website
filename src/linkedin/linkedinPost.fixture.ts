@@ -1,18 +1,18 @@
 import type { LinkedinData, LinkedinPost } from "./Linkedin.type";
 
-/** Un post comme LinkedIn l'envoie : seul l'identifiant est obligatoire. */
+/** A post as LinkedIn sends it: only the identifier is required. */
 export function createLinkedinPost(fields: Partial<LinkedinPost> & Pick<LinkedinPost, "id">): LinkedinPost {
   return { author: "urn:li:organization:2414183", createdAt: Date.UTC(2026, 10, 24, 10, 30), ...fields };
 }
 
-/** Les réponses de LinkedIn pour ces posts. Les compléments sont à `null` tant que `fields` ne les donne pas. */
+/** LinkedIn's responses for these posts. The supplements are `null` unless `fields` provides them. */
 export function createLinkedinData(posts: LinkedinPost[], fields: Partial<Omit<LinkedinData, "posts">> = {}): LinkedinData {
   return { posts: { elements: posts }, images: null, videos: null, socialMetadata: null, ...fields };
 }
 
 /**
- * Une page de LinkedIn : `count` posts à partir du rang `start` sur `total`, avec les liens `prev` et `next` quand il y a des posts avant et
- * après. Les posts sont `urn:li:share:<rang>` (rangs à partir de 1), du plus récent au plus ancien, de texte `Post <rang>`.
+ * A LinkedIn page: `count` posts starting at rank `start` out of `total`, with `prev` and `next` links when there are posts before and
+ * after. The posts are `urn:li:share:<rank>` (ranks from 1), from the most recent to the oldest, with the text `Post <rank>`.
  */
 export function createLinkedinPage(start: number, count: number, total: number, fields: Partial<Omit<LinkedinData, "posts">> = {}): LinkedinData {
   const length = Math.max(0, Math.min(count, total - start));

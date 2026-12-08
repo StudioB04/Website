@@ -25,9 +25,11 @@ function useDocumentUpdate(pathname: string, locale: Locale, pageId: string | nu
   }, [pathname, locale, pageId]);
 }
 
-// Les routes d'une langue : une par page de `src/pages`, trouvée automatiquement. L'adresse de chacune est le nom de ses dossiers, la même
-// dans toutes les langues ; l'accueil, sans adresse, est la route `index`. Appelée comme une fonction (un composant autour de `<Route>`
-// serait refusé par React Router).
+/**
+ * The routes of one language: one per page of `src/pages`, found automatically. The address of each is the name of its folders, the same
+ * in every language; the home, with no address, is the `index` route. Called as a function (a component around `<Route>`
+ * would be rejected by React Router).
+ */
 function pages() {
   return getPages().map(({ id, slug, Component }) =>
     slug ? <Route key={id} path={slug} element={<Component />} /> : <Route key={id} index element={<Component />} />,

@@ -160,6 +160,8 @@ Vitest, jsdom et Testing Library. Les tests sont à côté du code (`*.test.ts(x
 
 Les textes attendus par les tests des pages d'erreur et de `MainLayout` sont lus avec `translate()` et `dictionaries` plutôt qu'écrits en dur : ils suivent donc les fichiers de langue (mais ne détectent pas une clé absente, qui s'affiche telle quelle des deux côtés). `src/setup-tests.ts` nettoie le DOM après chaque test et remplace `matchMedia`, absente de jsdom, par un stub (aucune requête ne correspond : écran étroit) ; `MainNavigation` en a besoin, via `useWindowSize` du design system. Un test qui veut un écran large remplace ce stub avec `vi.stubGlobal("matchMedia", …)`. Pas encore de test pour `isCurrentPage`, `MainNavigation`, `Header` ni `Footer`.
 
+**Avant chaque commit**, `scripts/hooks/pre-commit` lance `npm test` (une trentaine de secondes) : un test qui échoue annule le commit. `git commit --no-verify` saute le contrôle, à éviter. Le hook est branché par `npm install` (script `prepare` : `git config core.hooksPath scripts/hooks`) ; après un clone fait sans `npm install`, lancer `npm run prepare`. Les clients Git à interface graphique (VS Code, GitHub Desktop) n'ont pas toujours `npm` dans leur PATH : si le commit répond « npm: command not found », committer depuis le terminal.
+
 ## Structure
 
 ```
@@ -172,6 +174,7 @@ src/server/site.ts          l'entrée de la fonction Netlify
 netlify.toml                dossier publié, dossier de la fonction et Node 24 (sa commande de build ne sert que si Netlify construit)
 scripts/deploy/deploy.ts    npm run deploy:preprod et deploy:prod : vérifie Git, construit, envoie avec le CLI de Netlify (et ses tests)
 scripts/index.ts            ré-exporte chaque script : un script = un dossier scripts/<nom>/ (<nom>.ts et son test), une ligne ici
+scripts/hooks/              pre-commit : lance les tests avant chaque commit (et le test du hook)
 vite.config.ts              Vite, React, Tailwind, Vitest
 src/
   App.tsx                   fournit la langue (I18nProvider) et le design system (StudioB04Provider), et affiche <Router />

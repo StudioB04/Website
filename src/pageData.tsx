@@ -2,9 +2,9 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { LinkedinData } from "@/linkedin";
 
-/** Les données que le serveur a lues pour rendre une page : le navigateur les relit avant l'hydratation, pour rendre exactement la même page. */
+/** The data the server read to render a page: the browser reads it again before hydration, to render exactly the same page. */
 export interface PageData {
-  /** La première page de posts LinkedIn : `null` quand le serveur n'a pas pu la lire, absente quand la page d'arrivée n'est pas Actualités. */
+  /** The first page of LinkedIn posts: `null` when the server could not read it, absent when the landing page is not the news page. */
   linkedinPosts?: LinkedinData | null;
 }
 
@@ -20,8 +20,10 @@ export function usePageData(): PageData {
   return useContext(PageDataContext);
 }
 
-// Les données de la page, dans une balise <script> que le navigateur ne lit pas comme du code : `<` et les séparateurs de ligne
-// Unicode y sont écrits en \uXXXX, pour qu'un texte de post ne puisse ni refermer la balise ni casser la ligne.
+/**
+ * The page data, in a <script> tag that the browser does not read as code: `<` and the Unicode line separators
+ * are written there as \uXXXX, so that a post text can neither close the tag nor break the line.
+ */
 export function renderPageData(data: PageData): string {
   if (Object.keys(data).length === 0) return "";
 
@@ -33,8 +35,10 @@ export function renderPageData(data: PageData): string {
   return `<script type="application/json" id="${PAGE_DATA_ID}">${json}</script>`;
 }
 
-// Les données du HTML rendu par le serveur, à lire avant l'hydratation : le navigateur doit rendre exactement ce que le serveur a rendu.
-// Sans balise, ou avec une balise illisible (serveur de dev, qui ne rend rien), la page n'a pas de données.
+/**
+ * The data of the HTML rendered by the server, to read before hydration: the browser must render exactly what the server rendered.
+ * Without a tag, or with an unreadable tag (dev server, which renders nothing), the page has no data.
+ */
 export function readPageData(doc: Document = document): PageData {
   const text = doc.getElementById(PAGE_DATA_ID)?.textContent;
   if (!text) return {};

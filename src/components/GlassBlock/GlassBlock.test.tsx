@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import GlassBlock from "./GlassBlock";
 
-/** L'élément rendu par le bloc : le premier (et seul) enfant du conteneur de test. */
+/** The element rendered by the block: the first (and only) child of the test container. */
 function renderBlock(ui: ReactNode) {
   const { container } = render(ui);
   return container.firstElementChild as HTMLElement;

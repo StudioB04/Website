@@ -14,7 +14,7 @@ export default function Blog() {
   const shownNumber = useRef<number>(undefined);
   const number = page?.number;
 
-  /** Le clavier ne doit pas rester sous des posts qui ont disparu : à chaque changement de page (pas à l'affichage), le focus va au premier post. */
+  /** The keyboard must not stay under posts that have disappeared: on each page change (not on first display), the focus goes to the first post. */
   useEffect(() => {
     if (number !== undefined && shownNumber.current !== undefined && shownNumber.current !== number) firstPost.current?.focus();
     shownNumber.current = number;

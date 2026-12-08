@@ -8,7 +8,7 @@ function Bomb(): never {
   throw new Error("boom");
 }
 
-// Remplace MainLayout : doit rester affiché quand une page plante.
+/** Replaces MainLayout: it must stay displayed when a page crashes. */
 function Layout() {
   return (
     <div>
@@ -43,7 +43,7 @@ function renderApp(path: string, locale: Locale = "fr") {
 }
 
 beforeEach(() => {
-  // React écrit dans la console l'erreur qu'une barrière d'erreur attrape : inutile ici.
+  /** React writes to the console the error that an error boundary catches: no need to see it here. */
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import { dictionaries, translate } from "@/i18n";
 
-// La page d'accueil plante ; les autres pages sont celles du site (le routeur les trouve dans `src/pages`, le mock vise le fichier).
+/** The home page crashes; the other pages are those of the site (the router finds them in `src/pages`, the mock targets the file). */
 vi.mock("@/pages/Home/Home", () => ({
   default: () => {
     throw new Error("boom");
@@ -20,7 +20,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  // React écrit dans la console l'erreur qu'une barrière d'erreur attrape : inutile ici.
+  /** React writes to the console the error that an error boundary catches: no need to see it here. */
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 

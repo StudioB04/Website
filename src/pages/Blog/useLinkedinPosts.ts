@@ -2,24 +2,24 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import type { LinkedinData } from "@/linkedin";
 import { usePageData } from "@/pageData";
 
-/** Ce que le navigateur sait de la page de posts affichée, et de quoi en changer. */
+/** What the browser knows about the displayed page of posts, and how to change it. */
 interface LinkedinPostsPage {
-  /** Ce que LinkedIn a répondu pour cette page : ses posts (`posts.elements`), et les images, vidéos et réactions indexées par URN. */
+  /** What LinkedIn answered for this page: its posts (`posts.elements`), and the images, videos and reactions indexed by URN. */
   data: LinkedinData;
-  /** Numéro de la page affichée, à partir de 1, et nombre de pages. */
+  /** Number of the displayed page, from 1, and number of pages. */
   number: number;
   pages: number;
-  /** Rang du premier et du dernier post affichés, à partir de 1, et nombre total de posts. */
+  /** Rank of the first and last displayed posts, from 1, and total number of posts. */
   first: number;
   last: number;
   total: number;
-  /** Absent sur la première page. */
+  /** Absent on the first page. */
   previous?: () => void;
-  /** Absent sur la dernière page. Ne fait rien tant qu'une page est en cours de chargement. */
+  /** Absent on the last page. Does nothing while a page is loading. */
   next?: () => void;
-  /** La page suivante est en cours de chargement : la page affichée reste en place. */
+  /** The next page is loading: the displayed page stays in place. */
   pending: boolean;
-  /** La page suivante n'a pas pu être chargée. */
+  /** The next page could not be loaded. */
   failed: boolean;
 }
 
@@ -27,7 +27,7 @@ export type LinkedinPostsState = { status: "loading" } | { status: "unavailable"
 
 const POSTS_URL = "/api/linkedin-posts";
 
-/** Les pages déjà chargées par la navigation interne, par rang de leur premier post : revenir sur la page ne les redemande pas. */
+/** The pages already loaded by in-app navigation, by rank of their first post: going back to a page does not request them again. */
 const loaded = new Map<number, LinkedinData>();
 
 async function load(start: number, signal: AbortSignal): Promise<LinkedinData> {
@@ -45,8 +45,8 @@ async function load(start: number, signal: AbortSignal): Promise<LinkedinData> {
 }
 
 /**
- * Le rang du premier post de la page suivante : celui que LinkedIn donne dans le lien `next` (une page peut avoir moins de posts que demandé,
- * `start + count` en sauterait). Sans lien, `start + count` tant qu'il reste des posts. `undefined` sur la dernière page.
+ * The rank of the first post of the next page: the one LinkedIn gives in the `next` link (a page may have fewer posts than requested,
+ * `start + count` would skip some). Without a link, `start + count` as long as posts remain. `undefined` on the last page.
  */
 function getNextStart({ posts: { elements, paging } }: LinkedinData): number | undefined {
   const href = paging?.links?.find(({ rel }) => rel === "next")?.href;
@@ -65,9 +65,9 @@ function getNextStart({ posts: { elements, paging } }: LinkedinData): number | u
 }
 
 /**
- * Les posts LinkedIn de la page Actualités, une page à la fois.
- * Arrivé directement sur la page, la première est dans son HTML (`PageData`, lue par le serveur : c'est ce que voient les moteurs de recherche).
- * Arrivé d'une autre page, elle est demandée à `/api/linkedin-posts`, comme les suivantes.
+ * The LinkedIn posts of the news page, one page at a time.
+ * When arriving directly on the page, the first one is in its HTML (`PageData`, read by the server: this is what search engines see).
+ * When arriving from another page, it is requested from `/api/linkedin-posts`, like the following ones.
  */
 export function useLinkedinPosts(): LinkedinPostsState {
   const { linkedinPosts } = usePageData();

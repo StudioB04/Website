@@ -112,7 +112,7 @@ describe("useTheme", () => {
   });
 });
 
-// Le script en ligne de index.html pose le thème avant le premier affichage (sinon la page clignote) : il doit lire la même clé.
+/** The inline script in `index.html` sets the theme before the first paint (otherwise the page flashes): it must read the same key. */
 describe("index.html theme script", () => {
   const html = readFileSync(resolve(process.cwd(), "index.html"), "utf-8");
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";

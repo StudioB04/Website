@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n";
 import { getBreadcrumbTrail, getPageLabel } from "./breadcrumb";
 
-// Pages simulées : l'accueil, deux pages réelles des JSON (`legal`, `web`), un dossier de pages imbriquées (`print` et `print.global`),
-// une page sans libellé (`tradeShows`) et une page dont le dossier mère n'a pas de page à lui seul (`docs.guide`).
+/**
+ * Mocked pages: the home, two real pages from the JSON files (`legal`, `web`), a folder of nested pages (`print` and `print.global`),
+ * a page without a label (`tradeShows`) and a page whose parent folder has no page of its own (`docs.guide`).
+ */
 vi.mock("./pageModules", async () => {
   const { toKebabCase } = await import("./pageFiles");
   const page = (id: string) => ({
@@ -16,7 +18,7 @@ vi.mock("./pageModules", async () => {
   return { getPageModules: () => ["home", "legal", "web", "docs.guide", "print", "print.global", "tradeShows", "news"].map(page) };
 });
 
-// Textes ajoutés à ceux des JSON : libellés des pages imbriquées, `title` seul pour `news`.
+/** Texts added to those of the JSON files: labels of the nested pages, `title` alone for `news`. */
 const messages: Record<string, Record<string, string>> = {
   fr: {
     "pages.print.link": "Impression",

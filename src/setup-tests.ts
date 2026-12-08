@@ -1,9 +1,11 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeAll } from "vitest";
 
-// jsdom n'implémente pas `matchMedia`, que lisent les hooks du design system (`useWindowSize`, utilisé par `MainNavigation` pour choisir
-// entre le menu étalé et le menu en fenêtre). Sans cela, tout rendu du layout plante. Par défaut aucune requête ne correspond (écran étroit) ;
-// un test peut remplacer ce stub avec `vi.stubGlobal("matchMedia", …)`.
+/**
+ * jsdom does not implement `matchMedia`, which the design system hooks read (`useWindowSize`, used by `MainNavigation` to choose
+ * between the expanded menu and the dialog menu). Without it, any render of the layout crashes. By default no query matches (narrow screen);
+ * a test can replace this stub with `vi.stubGlobal("matchMedia", …)`.
+ */
 beforeAll(() => {
   Object.defineProperty(globalThis, "matchMedia", {
     configurable: true,

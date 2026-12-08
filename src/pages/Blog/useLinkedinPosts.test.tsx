@@ -9,14 +9,14 @@ const fetchMock = vi.fn<typeof fetch>();
 const asked = () => fetchMock.mock.calls.map(([input]) => String(input));
 const respondWith = (data: LinkedinData | null) => new Response(JSON.stringify(data));
 
-/** Répond à `/api/linkedin-posts?start=…` comme le serveur le ferait, avec `total` posts de 2 par page. */
+/** Answers `/api/linkedin-posts?start=…` as the server would, with `total` posts, 2 per page. */
 function serve(total = 5, count = 2) {
   fetchMock.mockImplementation(async input =>
     respondWith(createLinkedinPage(Number(new URL(String(input), "https://example.com").searchParams.get("start")), count, total)),
   );
 }
 
-// Les pages déjà chargées sont gardées dans le module d'un montage à l'autre : chaque test le charge à neuf, avec le contexte de `@/pageData` qui va avec.
+/** The pages already loaded are kept in the module from one mount to the next: each test loads it anew, with the `@/pageData` context that goes with it. */
 async function renderUseLinkedinPosts(data: PageData = {}) {
   vi.resetModules();
   const { useLinkedinPosts } = await import("./useLinkedinPosts");
@@ -26,7 +26,7 @@ async function renderUseLinkedinPosts(data: PageData = {}) {
   return { ...renderHook(() => useLinkedinPosts(), { wrapper }), useLinkedinPosts, wrapper };
 }
 
-/** Le résultat du hook quand la page est prête : le test échoue sinon. */
+/** The result of the hook once the page is ready: the test fails otherwise. */
 function ready(result: { current: Awaited<ReturnType<typeof renderUseLinkedinPosts>>["result"]["current"] }) {
   if (result.current.status !== "ready") throw new Error(`Posts ${result.current.status}`);
   return result.current;

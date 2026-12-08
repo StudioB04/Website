@@ -5,7 +5,7 @@ import { PageDataProvider, type PageData } from "@/pageData";
 import { I18nProvider, dictionaries, type Locale } from "@/i18n";
 import Blog from "./Blog";
 
-// Ce fichier teste la pagination seule : le contenu d'un post est l'affaire de `LinkedinPost`, remplacé ici par son identifiant.
+/** This file tests pagination alone: the content of a post is the business of `LinkedinPost`, replaced here by its identifier. */
 vi.mock("@/components", async importOriginal => {
   const { createElement } = await import("react");
 
@@ -25,7 +25,7 @@ function renderBlog(data: PageData, locale: Locale = "fr") {
   );
 }
 
-/** Le serveur : une page de 10 posts sur `total`, au rang demandé. */
+/** The server: a page of 10 posts out of `total`, at the requested rank. */
 function serve(total: number) {
   fetchMock.mockImplementation(
     async input => new Response(JSON.stringify(createLinkedinPage(Number(new URL(String(input), "https://example.com").searchParams.get("start")), 10, total))),
@@ -41,7 +41,7 @@ const previous = () => screen.getByRole("button", { name: messages.previous }) a
 const next = () => screen.getByRole("button", { name: messages.next }) as HTMLButtonElement;
 const navigation = () => screen.getByRole("navigation", { name: messages.label });
 
-/** Un clic sur Suivant, et la page suivante affichée une fois arrivée. */
+/** A click on Next, and the next page displayed once it has arrived. */
 async function clickNext(firstOfNextPage: string) {
   fireEvent.click(next());
   await waitFor(() => expect(items()[0].textContent).toBe(firstOfNextPage));
@@ -191,11 +191,11 @@ describe("Blog page pagination", () => {
       renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 25) });
 
       await clickNext("urn:li:share:11");
-      expect(document.activeElement).toBe(items()[0]);
+      await waitFor(() => expect(document.activeElement).toBe(items()[0]));
       expect(document.activeElement?.textContent).toBe("urn:li:share:11");
 
       await clickNext("urn:li:share:21");
-      expect(document.activeElement).toBe(items()[0]);
+      await waitFor(() => expect(document.activeElement).toBe(items()[0]));
       expect(document.activeElement?.textContent).toBe("urn:li:share:21");
 
       fireEvent.click(previous());

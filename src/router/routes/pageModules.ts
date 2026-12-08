@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
 import { toPageFiles, type PageFile } from "./pageFiles";
 
-// Toutes les pages, trouvées par Vite au build (aucune liste à tenir à la main). Les tests sont écartés ici ;
-// `toPageFiles` garde ensuite les seuls fichiers `<Dossier>/<Dossier>.tsx`.
+/**
+ * All the pages, found by Vite at build time (no list to maintain by hand). Tests are excluded here;
+ * `toPageFiles` then keeps only the `<Folder>/<Folder>.tsx` files.
+ */
 const components = import.meta.glob<ComponentType>(["/src/pages/**/*.tsx", "!/src/pages/**/*.test.tsx"], {
   eager: true,
   import: "default",
@@ -15,8 +17,8 @@ export interface PageModule extends PageFile {
 let modules: PageModule[] | undefined;
 
 /**
- * Les pages du site. Lues au premier appel et non à l'import du module : une page peut ainsi importer `@/router`
- * sans créer de cycle à l'évaluation.
+ * The pages of the site. Read on the first call and not when the module is imported: a page can thus import `@/router`
+ * without creating a cycle at evaluation.
  */
 export function getPageModules(): PageModule[] {
   modules ??= toPageFiles(Object.keys(components)).map(page => {

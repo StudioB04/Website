@@ -15,8 +15,8 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /**
- * Route de layout : une erreur d'affichage dans une page montre la page 500 dans le layout (en-tête et pied de page
- * restent là) au lieu d'un écran blanc. L'erreur disparaît dès qu'on change de page.
+ * Layout route: a rendering error in a page shows the 500 page inside the layout (header and footer
+ * stay in place) instead of a blank screen. The error goes away as soon as the page changes.
  */
 export default function PageErrorBoundary() {
   const { pathname } = useLocation();

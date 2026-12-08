@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import { translate } from "@/i18n";
 
-// Pages simulées : un accueil, un dossier de pages imbriquées (`Print/Global`), un dossier à deux mots (`TradeShows`)
-// et une page dont le dossier n'a pas de page à lui seul (`Docs/Guide`). Le menu principal lie les pages `web`, `enseignes`, `salons` et `blog` :
-// `getPath` refuse un identifiant sans page, elles existent donc aussi ici.
+/**
+ * Mocked pages: a home, a folder of nested pages (`Print/Global`), a two-word folder (`TradeShows`)
+ * and a page whose folder has no page of its own (`Docs/Guide`). The main menu links the `web`, `enseignes`, `salons` and `blog` pages:
+ * `getPath` refuses an identifier without a page, so they exist here too.
+ */
 vi.mock("../routes/pageModules", async () => {
   const { toKebabCase } = await import("../routes/pageFiles");
   const page = (id: string, label: string) => ({
@@ -68,11 +70,16 @@ describe("Router with nested pages", () => {
   });
 
   it.each([
-    ["/docs/", "fr"], // dossier sans page à lui seul
-    ["/print/global/extra/", "fr"], // niveau inconnu
-    ["/en/docs/", "en"], // dossier sans page à lui seul, en anglais
-    ["/en/print/global/extra/", "en"], // niveau inconnu, en anglais
-    ["/fr/print/", "fr"], // le français n'a pas de préfixe
+    /** folder without a page of its own */
+    ["/docs/", "fr"],
+    /** unknown level */
+    ["/print/global/extra/", "fr"],
+    /** folder without a page of its own, in English */
+    ["/en/docs/", "en"],
+    /** unknown level, in English */
+    ["/en/print/global/extra/", "en"],
+    /** French has no prefix */
+    ["/fr/print/", "fr"],
   ] as const)("shows the 404 page for %s", (path, locale) => {
     renderAt(path);
 

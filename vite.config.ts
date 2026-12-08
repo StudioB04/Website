@@ -13,7 +13,7 @@ export default defineConfig(({ command, isSsrBuild }) => ({
     copyPublicDir: !isSsrBuild,
   },
   ssr: {
-    /** La fonction Netlify est un seul fichier : au build, tout y entre. Les tests et le serveur de dev gardent les dépendances à part. */
+    /** The Netlify function is a single file: everything goes into it at build time. Tests and the dev server keep the dependencies separate. */
     noExternal: command === "build" ? true : ["@studio_b04/ds"],
   },
   test: {

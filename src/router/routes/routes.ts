@@ -3,20 +3,20 @@ import { defaultLocale, isLocale, locales, type Locale } from "@/i18n";
 import { getPageModules } from "./pageModules";
 
 /**
- * Identifiant d'une page : le chemin de ses dossiers dans `src/pages`, en camelCase, séparé par des points (`Print/Global/Global.tsx` →
- * `"print.global"`). TypeScript le déduit des JSON de langue ; un test vérifie que chaque page trouvée dans `src/pages` y a son bloc.
+ * Identifier of a page: the path of its folders in `src/pages`, in camelCase, separated by dots (`Print/Global/Global.tsx` →
+ * `"print.global"`). TypeScript infers it from the language JSON files; a test checks that every page found in `src/pages` has its block there.
  */
 
 export interface Page {
   id: string;
-  /** Adresse de la page, la même dans toutes les langues, sans préfixe de langue ni slash de bord (`print/global`). Vide pour l'accueil. */
+  /** Address of the page, the same in every language, without a language prefix or edge slashes (`print/global`). Empty for the home. */
   slug: string;
   Component: ComponentType;
 }
 
 let pages: Page[] | undefined;
 
-/** Les pages du site, trouvées dans `src/pages` : l'accueil d'abord, puis par ordre alphabétique. */
+/** The pages of the site, found in `src/pages`: the home first, then in alphabetical order. */
 export function getPages(): Page[] {
   pages ??= getPageModules().map(({ id, slug, Component }) => ({ id, slug, Component }));
   return pages;
@@ -31,7 +31,7 @@ function toPath(slug: string, locale: Locale): string {
   return slug ? `${prefix}/${slug}/` : `${prefix}/`;
 }
 
-/** Adresse complète d'une page dans une langue : `/print/global/` en français, `/en/print/global/` en anglais. Un identifiant sans page est une erreur. */
+/** Full address of a page in a language: `/print/global/` in French, `/en/print/global/` in English. An identifier without a page is an error. */
 export function getPath(pageId: string, locale: Locale): string {
   const page = getPages().find(({ id }) => id === pageId);
   if (!page) throw new Error(`No page "${pageId}" in src/pages.`);
@@ -60,15 +60,15 @@ export function findPage(pathname: string): { pageId: string; locale: Locale } |
 }
 
 /**
- * Vrai si `pathname` (celui de `useLocation()`) est l'adresse de la page `pageId`, dans la langue de
- * l'adresse : pour `aria-current="page"` sur le lien d'un menu. Une page mère n'est pas courante quand une de ses pages filles est affichée,
- * et aucune page ne l'est sur une adresse inconnue.
+ * True if `pathname` (the one from `useLocation()`) is the address of the page `pageId`, in the language of
+ * the address: for `aria-current="page"` on a menu link. A parent page is not current when one of its child pages is displayed,
+ * and no page is current on an unknown address.
  */
 export function isCurrentPage(pageId: string, pathname: string): boolean {
   return findPage(pathname)?.pageId === pageId;
 }
 
-/** Toutes les adresses du site (une par page et par langue), pour le pré-rendu et le sitemap. */
+/** All the addresses of the site (one per page and per language), for pre-rendering and the sitemap. */
 export function getAllRoutes(): { pageId: string; locale: Locale; path: string }[] {
   return locales.flatMap(locale => getPages().map(({ id, slug }) => ({ pageId: id, locale, path: toPath(slug, locale) })));
 }

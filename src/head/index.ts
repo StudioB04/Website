@@ -10,15 +10,17 @@ export function escapeHtml(value: string): string {
 }
 
 export interface PageMeta {
-  /** Titre de l'onglet : le `pageTitle` de la page dans les JSON, suivi du nom du site (`Mentions légales | StudioB04`). */
+  /** Tab title: the `pageTitle` of the page in the JSON files, followed by the site name (`Mentions légales | StudioB04`). */
   title: string;
   description: string;
 }
 
 const NOT_FOUND_STATUS = 404;
 
-// Une adresse sans page (`pageId` à `null`) prend le bloc `pages.error`, avec le statut 404 pour son `{{status}}`.
-// Le nom du site s'ajoute ici, une seule fois, pour le `<title>` pré-rendu comme pour `document.title` (la navigation côté navigateur).
+/**
+ * A path with no page (`pageId` is `null`) takes the `pages.error` block, with status 404 for its `{{status}}`.
+ * The site name is added here, once, for the pre-rendered `<title>` as well as for `document.title` (client-side navigation).
+ */
 export function getPageMeta(pageId: string | null, locale: Locale): PageMeta {
   const block = `pages.${pageId ?? "error"}`;
   const params: TranslationParams = pageId === null ? { status: NOT_FOUND_STATUS } : {};

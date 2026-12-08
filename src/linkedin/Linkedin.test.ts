@@ -8,7 +8,7 @@ const options = { accessToken, author };
 
 const fetchMock = vi.fn<typeof fetch>();
 
-/** Fait répondre `fetch` selon le chemin demandé : un objet est la réponse JSON, une `Response` est rendue telle quelle. Un chemin absent répond 404. */
+/** Makes `fetch` answer according to the requested path: an object is the JSON response, a `Response` is returned as is. A missing path answers 404. */
 function serve(routes: Record<string, unknown>) {
   fetchMock.mockImplementation(async input => {
     const { pathname } = new URL(String(input));

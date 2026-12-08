@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the unit tests before every commit: a failing test cancels the commit. To skip the check once: git commit --no-verify
+exec npm test

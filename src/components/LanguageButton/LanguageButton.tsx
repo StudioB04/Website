@@ -12,7 +12,10 @@ function SwitchTo({ target, to }: { target: Locale; to: string }) {
   );
 }
 
-/** Un bouton par autre langue du site (un seul tant qu'il y en a deux) : il mène à la même page dans cette langue, ou à son accueil si la page est inconnue. */
+/**
+ * One button per other language of the site (a single one while there are two): it leads to the same page in that language, or to its home if the page
+ * is unknown.
+ */
 export default function LanguageButton() {
   const { locale, t } = useI18n();
   const { pathname } = useLocation();

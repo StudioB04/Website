@@ -159,7 +159,7 @@
 
   .main-layout__inner__top-button {
     position: fixed;
-    inset-block-end: var(--footer-height);
+    inset-block-end: calc(var(--footer-height) + var(--subfooter-height) + 1.5 * var(--main-layout-vertical-padding));
     inset-inline-end: calc(2 * var(--main-layout-horizontal-padding));
     display: flex;
     inline-size: var(--ds-size-40px);

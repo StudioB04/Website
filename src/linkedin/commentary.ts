@@ -1,6 +1,6 @@
 /**
- * Le texte d'un post tel que LinkedIn l'écrit (« little text format ») : les caractères réservés y sont précédés d'un `\`, un hashtag s'écrit
- * `{hashtag|\#|Nom}` et une mention `@[Nom](urn:li:organization:123)`. Rend le texte qu'un lecteur voit sur LinkedIn.
+ * The text of a post as LinkedIn writes it ("little text format"): reserved characters are preceded by a `\`, a hashtag is written
+ * `{hashtag|\#|Name}` and a mention `@[Name](urn:li:organization:123)`. Returns the text a reader sees on LinkedIn.
  */
 export function getCommentaryText(commentary: string): string {
   return commentary

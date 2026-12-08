@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import MainLayout from "./MainLayout";
 import { translate } from "@/i18n";
 
-/** Affiche le layout comme route de layout : la page "/" contient un lien vers la page "/b". */
+/** Renders the layout as a layout route: the "/" page contains a link to the "/b" page. */
 function renderLayout() {
   return render(
     <MemoryRouter initialEntries={["/"]}>
@@ -18,7 +18,7 @@ function renderLayout() {
   );
 }
 
-/** Liens d'évitement : les liens qui pointent vers une ancre de la page, dans l'ordre du document. */
+/** Skip links: the links that point to an anchor of the page, in document order. */
 function skipLinks() {
   return screen.getAllByRole("link").filter(link => link.getAttribute("href")?.startsWith("#"));
 }
@@ -28,8 +28,8 @@ function skipLinkTargets() {
 }
 
 /**
- * Repères `contentinfo` de la page. Un `<footer>` placé dans un `<section>` n'en est pas un (HTML-AAM), mais jsdom ne le sait pas :
- * ce sont les pieds de page hors de tout élément de section qui comptent, comme dans un navigateur.
+ * `contentinfo` landmarks of the page. A `<footer>` inside a `<section>` is not one (HTML-AAM), but jsdom does not know that:
+ * only the footers outside any sectioning element count, as in a browser.
  */
 function contentInfos() {
   return screen.getAllByRole("contentinfo").filter(footer => !footer.parentElement?.closest("article, aside, main, nav, section"));
@@ -39,7 +39,7 @@ function precedes(first: Element, second: Element) {
   return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
-/** Toutes les ancres, dans l'ordre de la page. */
+/** All the anchors, in page order. */
 const allTargets = ["#header", "#main", "#footer"];
 
 describe("MainLayout", () => {
@@ -158,10 +158,10 @@ describe("MainLayout CSS variables", () => {
 describe("MainLayout top button", () => {
   const visibleClass = "main-layout__inner__top-button--visible";
 
-  /** Le bouton est cherché aussi quand il est masqué (`inert`) : c'est justement l'état à vérifier. */
+  /** The button is also looked up when it is hidden (`inert`): that is exactly the state to check. */
   const topButton = () => screen.getByRole("button", { name: translate("fr", "common.buttons.scroll-to-top"), hidden: true });
 
-  /** Simule un défilement de la fenêtre à `top` pixels : jsdom ne défile pas, la position est posée à la main. */
+  /** Simulates a window scroll to `top` pixels: jsdom does not scroll, so the position is set by hand. */
   function scrollTo(top: number) {
     Object.defineProperty(window, "scrollY", { configurable: true, value: top });
     fireEvent.scroll(window);

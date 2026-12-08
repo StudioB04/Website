@@ -9,8 +9,10 @@ import { dictionaries } from "@/i18n";
 
 type ReactDomClient = typeof import("react-dom/client");
 
-// react-dom/client est enveloppé pour savoir laquelle des deux fonctions est appelée, récupérer
-// les racines (à démonter après chaque test) et les erreurs d'hydratation récupérables.
+/**
+ * react-dom/client is wrapped to know which of the two functions is called, to collect
+ * the roots (to unmount after each test) and the recoverable hydration errors.
+ */
 const spy = vi.hoisted(() => ({
   roots: [] as Array<{ unmount: () => void }>,
   recoverableErrors: [] as unknown[],
@@ -33,7 +35,7 @@ vi.mock("react-dom/client", async importOriginal => {
   };
 });
 
-// Le HTML que le pré-rendu écrit dans #root : même arbre que `render()` de server/render.tsx.
+/** The HTML the pre-render writes into #root: same tree as `render()` in server/render.tsx. */
 function prerendered(url: string, pageData?: PageData) {
   return renderToString(
     <StaticRouter location={url}>
@@ -42,14 +44,14 @@ function prerendered(url: string, pageData?: PageData) {
   );
 }
 
-// La page telle que le navigateur la reçoit : #root rempli (build) ou vide (serveur de dev), à l'adresse `path`.
+/** The page as the browser receives it: #root filled (build) or empty (dev server), at the address `path`. */
 function openPage(path: string, html = "") {
   document.body.innerHTML = `<div id="root">${html}</div>`;
   window.history.pushState({}, "", path);
   return document.getElementById("root") as HTMLElement;
 }
 
-// main.tsx démarre l'application dès son import : on le charge à neuf pour chaque scénario.
+/** main.tsx starts the application as soon as it is imported: it is loaded anew for each scenario. */
 async function runClient() {
   vi.resetModules();
   const { createRoot, hydrateRoot } = await import("react-dom/client");
