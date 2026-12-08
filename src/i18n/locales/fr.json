@@ -84,8 +84,8 @@
       }
     },
     "web": {
-      "pageTitle": "Numérique",
       "link": "Numérique",
+      "pageTitle": "Numérique",
       "title": "Web",
       "description": "Projets web du studio StudioB04."
     },
@@ -110,16 +110,15 @@
     "blog": {
       "link": "Actualités",
       "pageTitle": "Actualités",
-      "title": "Actualités",
-      "description": "Actualités du studio StudioB04.",
+      "title": "Actualités du studio",
+      "description": "Les dernières nouvelles de StudioB04 sur LinkedIn : projets clients, veille et actualités, accessibilité, humeur du moment, etc.",
       "loading": "Chargement des actualités…",
       "empty": "Aucune actualité à afficher pour le moment. Retrouvez-nous sur LinkedIn.",
       "posted-at": "Publié le {{date}}.",
-      "more": "Voir plus",
-      "shown": "{{shown}} posts affichés sur {{total}}",
-      "error": "Les posts suivants n'ont pas pu être chargés. Réessayez dans un instant.",
-      "read": "Lire sur LinkedIn",
-      "read-label": "Lire sur LinkedIn : post du {{date}}"
+      "more": "Voir plus d'articles",
+      "shown": "{{shown}} articles affichés sur {{total}}",
+      "error": "Les articles suivants n'ont pas pu être chargés. Réessayez dans un instant.",
+      "read": "Lire sur LinkedIn"
     },
     "contact": {
       "pageTitle": "Contact",

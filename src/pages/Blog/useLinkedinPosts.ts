@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LinkedinPage } from "@/api/Linkedin";
-import { LINKEDIN_PAGE_SIZE } from "@/config";
-import { usePageData } from "@/pageData";
+import { reviveDates, usePageData } from "@/pageData";
 
 const POSTS_URL = "/api/linkedin-posts";
 
@@ -17,15 +16,16 @@ export function forgetLinkedinPosts() {
 }
 
 async function load(from: number): Promise<LinkedinPage> {
-  const response = await fetch(`${POSTS_URL}?from=${from}&length=${LINKEDIN_PAGE_SIZE}`);
+  const response = await fetch(`${POSTS_URL}?from=${from}`);
 
   if (!response.ok) throw new Error(`${POSTS_URL} responded ${response.status}`);
 
-  return (await response.json()) as LinkedinPage;
+  return JSON.parse(await response.text(), reviveDates) as LinkedinPage;
 }
 
 /**
- * The LinkedIn posts of the news page: `LINKEDIN_PAGE_SIZE` first, then as many more as the visitor asks for with `loadMore`.
+ * The LinkedIn posts of the news page: a first batch, then another one each time the visitor asks for more with `loadMore`. The page never says how many posts it
+ * wants: the server decides (`LINKEDIN_PAGE_SIZE`), and a value imported from the server code would carry it into the browser.
  * When arriving directly on the page, the first ones are in its HTML (`PageData`, read by the server: this is what search engines see).
  * Otherwise, they are requested from `/api/linkedin-posts`, like the following ones.
  */

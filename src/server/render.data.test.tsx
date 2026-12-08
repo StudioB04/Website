@@ -3,20 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedinPage } from "@/api/Linkedin";
 import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import type { PageData } from "@/pageData";
-import { LINKEDIN_PAGE_SIZE } from "@/config";
-import { dictionaries } from "@/i18n";
+import { LINKEDIN_PAGE_SIZE } from "@/api/Linkedin";
+import { dictionaries, translate } from "@/i18n";
+import { formatDate } from "@studio_b04/ds/utils";
 import { render } from "./render";
 
 const getLinkedinPosts = vi.hoisted(() => vi.fn<(page: { from: number; length: number }) => Promise<LinkedinPage>>());
 
-vi.mock("@/api/Linkedin", () => ({ getLinkedinPosts }));
+vi.mock("@/api/Linkedin", async importOriginal => ({ ...(await importOriginal<typeof import("@/api/Linkedin")>()), getLinkedinPosts }));
 
 const linkedin = createLinkedinPageMock({
   posts: [
-    createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Nouveau stand pour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
-    createLinkedinPostMock({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+    createLinkedinPostMock({ id: "urn:li:share:1", text: "Nouveau stand pour un salon", createdAt: new Date(Date.UTC(2026, 10, 24, 10, 30)) }),
+    createLinkedinPostMock({ id: "urn:li:share:2", text: "Prix : $& 100 € </script>", createdAt: new Date(Date.UTC(2026, 10, 20, 8, 0)) }),
   ],
 });
+
+const postedAt = (locale: "fr" | "en") => translate(locale, "pages.blog.posted-at", { date: formatDate(linkedin.posts[0].createdAt, locale) });
 
 function dataOf(data: string): PageData {
   return JSON.parse(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))) as PageData;
@@ -46,7 +49,7 @@ describe("render and the data of the pages", () => {
     expect(locale).toBe("fr");
     expect(html).toContain(dictionaries.fr.pages.blog.title);
     expect(html).toContain("Nouveau stand pour un salon");
-    expect(html).toContain("24 novembre 2026");
+    expect(html).toContain(postedAt("fr"));
     expect(html).toContain('href="https://www.linkedin.com/feed/update/urn:li:share:1/"');
     expect(html).toContain(dictionaries.fr.pages.blog.read);
   });
@@ -55,7 +58,7 @@ describe("render and the data of the pages", () => {
     const { html } = await render("/actualites", "en");
 
     expect(html).toContain(dictionaries.en.pages.blog.title);
-    expect(html).toContain("November 24, 2026");
+    expect(html).toContain(postedAt("en"));
   });
 
   it("gives the same posts as a script tag, for the hydration, safe whatever the text of a post", async () => {
@@ -63,7 +66,7 @@ describe("render and the data of the pages", () => {
 
     expect(data).toMatch(/^<script type="application\/json" id="page-data">/);
     expect(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))).not.toContain("<");
-    expect(dataOf(data)).toEqual({ locale: "fr", linkedinPosts: linkedin });
+    expect(dataOf(data)).toEqual(JSON.parse(JSON.stringify({ locale: "fr", linkedinPosts: linkedin })));
   });
 
   it("only gives the language of the visitor to the browser on the other pages, the not found page included", async () => {

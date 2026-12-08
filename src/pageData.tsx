@@ -39,6 +39,14 @@ export function renderPageData(data: PageData): string {
 }
 
 /**
+ * A reviver for `JSON.parse` that gives back a `Date` where JSON wrote one as text: the `createdAt` of the LinkedIn posts, the only dates the
+ * server sends, which `JSON.stringify` writes as ISO strings.
+ */
+export function reviveDates(key: string, value: unknown): unknown {
+  return key === "createdAt" && typeof value === "string" ? new Date(value) : value;
+}
+
+/**
  * The data of the HTML rendered by the server, to read before hydration: the browser must render exactly what the server rendered.
  * Without a tag, or with an unreadable tag (dev server, which renders nothing), the page has no data.
  */
@@ -47,7 +55,7 @@ export function readPageData(doc: Document = document): PageData {
   if (!text) return {};
 
   try {
-    return JSON.parse(text) as PageData;
+    return JSON.parse(text, reviveDates) as PageData;
   } catch {
     return {};
   }

@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
-import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, usePageData } from "./pageData";
+import { PAGE_DATA_ID, PageDataProvider, readPageData, renderPageData, reviveDates, usePageData } from "./pageData";
 
-const post = createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Bonjour" });
+const post = createLinkedinPostMock({ id: "urn:li:share:1", text: "Bonjour", hashtags: [] });
 const linkedin = createLinkedinPageMock({ posts: [post] });
 
 function pageWith(html: string) {
@@ -35,20 +35,28 @@ describe("page data", () => {
     it("cannot be closed or broken by the text of a post", () => {
       const text = `</script><script>alert(1)</script> <!-- \u2028 \u2029 $& $' "quotes"`;
 
-      const html = renderPageData({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, commentary: text }] }) });
+      const html = renderPageData({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, text }] }) });
       const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</script>"));
 
       expect(body).not.toContain("<");
       expect(body).not.toMatch(/[\u2028\u2029]/);
-      expect(JSON.parse(body).linkedinPosts.posts[0].commentary).toBe(text);
+      expect(JSON.parse(body).linkedinPosts.posts[0].text).toBe(text);
     });
   });
 
   describe("readPageData", () => {
     it("reads what renderPageData wrote, whatever the text of the posts", () => {
-      const data = { linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, commentary: `</script> \u2028 $& "x"` }] }) };
+      const data = { linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, text: `</script> \u2028 $& "x"` }] }) };
 
       expect(readPageData(pageWith(renderPageData(data)))).toEqual(data);
+    });
+
+    it("gives back a Date for the date of each post, which JSON wrote as text", () => {
+      const date = new Date(Date.UTC(2026, 10, 24, 10, 30));
+      const html = renderPageData({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...post, createdAt: date }] }) });
+
+      expect(html).toContain('"createdAt":"2026-11-24T10:30:00.000Z"');
+      expect(readPageData(pageWith(html)).linkedinPosts?.posts[0].createdAt).toEqual(date);
     });
 
     it("reads the language of the visitor", () => {
@@ -70,6 +78,20 @@ describe("page data", () => {
     it("gives no data when the script tag is empty or not JSON", () => {
       expect(readPageData(pageWith(`<script type="application/json" id="${PAGE_DATA_ID}"></script>`))).toEqual({});
       expect(readPageData(pageWith(`<script type="application/json" id="${PAGE_DATA_ID}">{oops</script>`))).toEqual({});
+    });
+  });
+
+  describe("reviveDates", () => {
+    it("turns the text of a createdAt into a Date", () => {
+      expect(JSON.parse('{"createdAt":"2026-11-24T10:30:00.000Z"}', reviveDates)).toEqual({ createdAt: new Date(Date.UTC(2026, 10, 24, 10, 30)) });
+    });
+
+    it("leaves the other fields as they are, a text that looks like a date included", () => {
+      expect(JSON.parse('{"text":"2026-11-24T10:30:00.000Z","createdAt":null,"count":3}', reviveDates)).toEqual({
+        text: "2026-11-24T10:30:00.000Z",
+        createdAt: null,
+        count: 3,
+      });
     });
   });
 

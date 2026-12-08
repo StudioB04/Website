@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createLinkedinPostMock, { createLinkedinPageMock } from "@/api/Linkedin/Linkedin.mock";
 import { PageDataProvider, type PageData } from "@/pageData";
-import { I18nProvider, dictionaries, type Locale } from "@/i18n";
+import { I18nProvider, dictionaries, translate, type Locale } from "@/i18n";
+import { formatDate } from "@studio_b04/ds/utils";
 import Blog from "./Blog";
 import { forgetLinkedinPosts } from "./useLinkedinPosts";
 
@@ -18,15 +19,20 @@ function renderBlog(data: PageData, locale: Locale = "fr") {
 
 const fetchMock = vi.fn<typeof fetch>();
 const asked = () => fetchMock.mock.calls.map(([input]) => String(input));
+const postedAt = (date: Date, locale: Locale = "fr") => translate(locale, "pages.blog.posted-at", { date: formatDate(date, locale) });
+const shownCount = (shown: number, total: number, locale: Locale = "fr") => translate(locale, "pages.blog.shown", { shown, total });
 const articles = () => screen.queryAllByRole("article");
 const moreButton = () => screen.queryByRole("button", { name: dictionaries.fr.pages.blog.more });
 
-/** Answers `/api/linkedin-posts?from=…&length=…` as the server would, with `totalCount` posts in all. */
+/** What the server gives when a call does not say how many posts it wants: the page size is its choice, not the page's. */
+const PAGE_SIZE = 10;
+
+/** Answers `/api/linkedin-posts?from=…` as the server would, with `totalCount` posts in all. */
 function serve(totalCount = 25) {
   fetchMock.mockImplementation(async input => {
     const { searchParams } = new URL(String(input), "https://example.com");
     const from = Number(searchParams.get("from"));
-    const length = Number(searchParams.get("length"));
+    const length = Number(searchParams.get("length") ?? PAGE_SIZE);
 
     return new Response(JSON.stringify(createLinkedinPageMock({ from, length, totalCount })));
   });
@@ -50,37 +56,46 @@ describe("Blog page", () => {
   });
 
   describe("posts", () => {
-    const first = createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Premier post", createdAt: Date.UTC(2026, 10, 24, 10, 30) });
-    const second = createLinkedinPostMock({ id: "urn:li:share:2", commentary: "Second post", createdAt: Date.UTC(2026, 10, 23, 10, 30) });
+    const first = createLinkedinPostMock({ id: "urn:li:share:1", text: "Premier post", hashtags: [], createdAt: new Date(Date.UTC(2026, 10, 24, 10, 30)) });
+    const second = createLinkedinPostMock({ id: "urn:li:share:2", text: "Second post", hashtags: [], createdAt: new Date(Date.UTC(2026, 10, 23, 10, 30)) });
 
     it("shows the date, the text and a link to LinkedIn for each post, in the order of the page", () => {
       renderBlog({ linkedinPosts: createLinkedinPageMock({ posts: [first, second] }) });
 
       const [one, two] = articles();
 
-      expect(within(one).getByText("Publié le 24 novembre 2026.").getAttribute("datetime")).toBe("2026-11-24T10:30:00.000Z");
-      expect(within(two).getByText("Publié le 23 novembre 2026.")).toBeDefined();
+      expect(within(one).getByText(postedAt(first.createdAt)).getAttribute("datetime")).toBe("2026-11-24T10:30:00.000Z");
+      expect(within(two).getByText(postedAt(second.createdAt))).toBeDefined();
       expect(one.textContent).toContain("Premier post");
       expect(two.textContent).toContain("Second post");
-      expect(within(one).getByRole("link", { name: "Lire sur LinkedIn : post du 24 novembre 2026" }).getAttribute("href")).toBe(
-        "https://www.linkedin.com/feed/update/urn:li:share:1/",
-      );
+      expect(
+        within(one)
+          .getByRole("link", { name: `${postedAt(first.createdAt)} Premier post ${dictionaries.fr.pages.blog.read}` })
+          .getAttribute("href"),
+      ).toBe("https://www.linkedin.com/feed/update/urn:li:share:1/");
+      expect(
+        within(two)
+          .getByRole("link", { name: `${postedAt(second.createdAt)} Second post ${dictionaries.fr.pages.blog.read}` })
+          .getAttribute("href"),
+      ).toBe("https://www.linkedin.com/feed/update/urn:li:share:2/");
     });
 
-    it("shows the image that goes with a post", () => {
-      const image = { src: "https://media.example.com/a.jpg", alt: "Le stand" };
+    it("shows the image that goes with a post of the type image", () => {
+      const image = { url: "https://media.example.com/a.jpg", alt: "Le stand" };
 
-      renderBlog({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...first, image }] }) });
+      renderBlog({ linkedinPosts: createLinkedinPageMock({ posts: [{ ...first, type: "image", image }] }) });
 
-      expect(within(articles()[0]).getByRole("img", { name: "Le stand" }).getAttribute("src")).toBe(image.src);
+      expect(within(articles()[0]).getByRole("img", { name: "Le stand" }).getAttribute("src")).toBe(image.url);
     });
 
     it("is written in the language of the page", () => {
       renderBlog({ linkedinPosts: createLinkedinPageMock({ posts: [first] }) }, "en");
 
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.blog.title);
-      expect(within(articles()[0]).getByText("Posted on November 24, 2026.")).toBeDefined();
-      expect(within(articles()[0]).getByRole("link", { name: "Read on LinkedIn: post from November 24, 2026" })).toBeDefined();
+      expect(within(articles()[0]).getByText(postedAt(first.createdAt, "en"))).toBeDefined();
+      expect(
+        within(articles()[0]).getByRole("link", { name: `${postedAt(first.createdAt, "en")} Premier post ${dictionaries.en.pages.blog.read}` }),
+      ).toBeDefined();
     });
 
     it("lists the posts in an ordered list", () => {
@@ -95,7 +110,7 @@ describe("Blog page", () => {
 
       expect(articles()).toHaveLength(4);
       expect(moreButton()).toBeNull();
-      expect(screen.queryByText(/posts affichés/)).toBeNull();
+      expect(screen.queryByText(shownCount(4, 4))).toBeNull();
     });
   });
 
@@ -142,7 +157,7 @@ describe("Blog page", () => {
 
       expect(await screen.findAllByRole("article")).toHaveLength(10);
       expect(screen.queryByRole("status")).toBeNull();
-      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0"]);
     });
   });
 
@@ -150,7 +165,7 @@ describe("Blog page", () => {
     it("tells how many posts are shown out of how many, next to a button to see more", () => {
       renderBlog({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
 
-      expect(screen.getByText("10 posts affichés sur 25")).toBeDefined();
+      expect(screen.getByText(shownCount(10, 25))).toBeDefined();
       expect(moreButton()).not.toBeNull();
     });
 
@@ -162,13 +177,13 @@ describe("Blog page", () => {
       fireEvent.click(moreButton()!);
 
       await waitFor(() => expect(articles()).toHaveLength(20));
-      expect(asked()).toEqual(["/api/linkedin-posts?from=10&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=10"]);
       expect(
         articles()
           .map(article => article.id)
           .slice(0, 10),
       ).toEqual(shown);
-      expect(screen.getByText("20 posts affichés sur 25")).toBeDefined();
+      expect(screen.getByText(shownCount(20, 25))).toBeDefined();
     });
 
     it("removes the button, and moves the focus to the first new post, when the last posts arrive", async () => {
@@ -182,7 +197,7 @@ describe("Blog page", () => {
       await waitFor(() => expect(articles()).toHaveLength(14));
       expect(moreButton()).toBeNull();
       expect(document.activeElement).toBe(screen.getAllByRole("listitem")[10]);
-      expect(screen.queryByText(/posts affichés/)).toBeNull();
+      expect(screen.queryByText(shownCount(14, 14))).toBeNull();
     });
 
     it("moves the focus to the first new post when there are still more to load", async () => {
@@ -236,7 +251,7 @@ describe("Blog page", () => {
       renderBlog({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) }, "en");
 
       expect(screen.getByRole("button", { name: dictionaries.en.pages.blog.more })).toBeDefined();
-      expect(screen.getByText("10 of 25 posts shown")).toBeDefined();
+      expect(screen.getByText(shownCount(10, 25, "en"))).toBeDefined();
     });
   });
 

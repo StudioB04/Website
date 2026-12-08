@@ -3,7 +3,7 @@ import { useI18n } from "@/i18n";
 import { Button, Loader } from "@studio_b04/ds/uikit";
 import { useLinkedinPosts } from "./useLinkedinPosts";
 import { Masonry } from "@studio_b04/ds/layout";
-import { LinkedinPost, PageTitle } from "@/components";
+import { PageHeader, LinkedinPost } from "@/components";
 
 export default function Blog() {
   const { t } = useI18n();
@@ -19,9 +19,7 @@ export default function Blog() {
 
   return (
     <div className="flex flex-col gap-3xl">
-      <PageTitle title={t("pages.blog.title")} />
-
-      <p className="text-secondary">{t("pages.blog.description")}</p>
+      <PageHeader title={t("pages.blog.title")} description={t("pages.blog.description")} />
 
       {!loading && posts.length === 0 && (
         <div className="flex flex-col gap-xl items-start">

@@ -117,8 +117,8 @@ describe("main", () => {
   describe("with the data of the page", () => {
     const linkedinPosts = createLinkedinPageMock({
       posts: [
-        createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Nouveau stand\npour un salon", createdAt: Date.UTC(2026, 10, 24, 10, 30) }),
-        createLinkedinPostMock({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
+        createLinkedinPostMock({ id: "urn:li:share:1", text: "Nouveau stand\npour un salon", createdAt: new Date(Date.UTC(2026, 10, 24, 10, 30)) }),
+        createLinkedinPostMock({ id: "urn:li:share:2", text: "Prix : $& 100 € </script>", createdAt: new Date(Date.UTC(2026, 10, 20, 8, 0)) }),
       ],
     });
 

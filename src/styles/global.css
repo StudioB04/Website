@@ -24,6 +24,7 @@
       color: var(--ds-text-primary);
       background-color: var(--ds-color-gray-900);
       font-family: var(--ds-font-family-sans);
+      line-height: 1.25;
 
       * {
         isolation: isolate;

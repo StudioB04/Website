@@ -7,12 +7,15 @@ import type { PageData } from "@/pageData";
 const fetchMock = vi.fn<typeof fetch>();
 const asked = () => fetchMock.mock.calls.map(([input]) => String(input));
 
-/** Answers `/api/linkedin-posts?from=…&length=…` as the server would, with `totalCount` posts in all. */
+/** What the server gives when a call does not say how many posts it wants: the page size is its choice, not the page's. */
+const PAGE_SIZE = 10;
+
+/** Answers `/api/linkedin-posts?from=…` as the server would, with `totalCount` posts in all. */
 function serve(totalCount = 25) {
   fetchMock.mockImplementation(async input => {
     const { searchParams } = new URL(String(input), "https://example.com");
     const from = Number(searchParams.get("from"));
-    const length = Number(searchParams.get("length"));
+    const length = Number(searchParams.get("length") ?? PAGE_SIZE);
 
     return new Response(JSON.stringify(createLinkedinPageMock({ from, length, totalCount })));
   });
@@ -107,13 +110,25 @@ describe("useLinkedinPosts", () => {
       const { result } = await renderUseLinkedinPosts();
 
       expect(result.current).toMatchObject({ loading: true, posts: [], loadMore: undefined });
-      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0"]);
 
       const page = createLinkedinPageMock({ length: 10, totalCount: 25 });
       await act(async () => answer.resolve(new Response(JSON.stringify(page))));
 
       expect(result.current).toMatchObject({ loading: false, posts: page.posts, totalCount: 25 });
       expect(result.current.loadMore).toBeTypeOf("function");
+    });
+
+    it("gives the date of each post as a Date, which the API wrote as text", async () => {
+      const date = new Date(Date.UTC(2026, 10, 24, 10, 30));
+      const page = createLinkedinPageMock({ posts: [createLinkedinPostMock({ createdAt: date })] });
+      fetchMock.mockResolvedValue(new Response(JSON.stringify(page)));
+
+      const { result } = await renderUseLinkedinPosts();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      expect(JSON.stringify(page)).toContain('"createdAt":"2026-11-24T10:30:00.000Z"');
+      expect(result.current.posts[0].createdAt).toEqual(date);
     });
 
     it.each([
@@ -148,7 +163,7 @@ describe("useLinkedinPosts", () => {
 
       await loadMore(result);
 
-      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10", "/api/linkedin-posts?from=10&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0", "/api/linkedin-posts?from=10"]);
       expect(result.current.posts).toHaveLength(20);
       expect(result.current.posts.slice(0, 10)).toEqual(first);
       expect(result.current.totalCount).toBe(25);
@@ -225,7 +240,7 @@ describe("useLinkedinPosts", () => {
 
       expect(result.current).toMatchObject({ failed: false, pending: false });
       expect(result.current.posts).toHaveLength(20);
-      expect(asked()).toEqual(["/api/linkedin-posts?from=10&length=10", "/api/linkedin-posts?from=10&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=10", "/api/linkedin-posts?from=10"]);
     });
   });
 
@@ -257,7 +272,7 @@ describe("useLinkedinPosts", () => {
       const back = renderHook(() => useLinkedinPosts(), { wrapper });
       await loadMore(back.result);
 
-      expect(asked()).toEqual(["/api/linkedin-posts?from=20&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=20"]);
       expect(back.result.current.posts).toHaveLength(30);
     });
 
@@ -316,7 +331,7 @@ describe("useLinkedinPosts", () => {
 
       expect(back.result.current.loading).toBe(true);
       await waitFor(() => expect(back.result.current.loading).toBe(false));
-      expect(asked()).toEqual(["/api/linkedin-posts?from=0&length=10"]);
+      expect(asked()).toEqual(["/api/linkedin-posts?from=0"]);
     });
   });
 });

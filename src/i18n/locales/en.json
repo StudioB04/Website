@@ -84,8 +84,8 @@
       }
     },
     "web": {
-      "pageTitle": "Digital",
       "link": "Digital",
+      "pageTitle": "Digital",
       "title": "Web",
       "description": "Web projects by StudioB04."
     },
@@ -109,17 +109,16 @@
     },
     "blog": {
       "link": "Actuality",
-      "pageTitle": "Actuality",
-      "title": "Actuality",
-      "description": "Actuality of StudioB04.",
+      "pageTitle": "News",
+      "title": "Studio News",
+      "description": "The latest news from StudioB04 on LinkedIn: client projects, trends and news, accessibility, mood of the moment, etc.",
       "loading": "Loading the news…",
       "empty": "No news to show right now. Find us on LinkedIn.",
       "posted-at": "Posted on {{date}}.",
       "more": "Show more",
       "shown": "{{shown}} of {{total}} posts shown",
       "error": "The next posts could not be loaded. Try again in a moment.",
-      "read": "Read on LinkedIn",
-      "read-label": "Read on LinkedIn: post from {{date}}"
+      "read": "Read on LinkedIn"
     },
     "contact": {
       "pageTitle": "Contact",

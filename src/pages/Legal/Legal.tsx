@@ -1,4 +1,4 @@
-import { GlassBlock, PageTitle } from "@/components";
+import { PageHeader, GlassBlock } from "@/components";
 import { useI18n } from "@/i18n";
 import { Markdown, Link, Divider } from "@studio_b04/ds/uikit";
 import { formatDate } from "@studio_b04/ds/utils";
@@ -9,7 +9,7 @@ export default function Legal() {
   return (
     <div className="grid gap-x-8xl gap-y-3xl desktop:grid-cols-[3fr_1fr] items-start">
       <div className="flex flex-col gap-3xl max-w-2xl">
-        <PageTitle title={t("pages.legal.title")} />
+        <PageHeader title={t("pages.legal.title")} />
 
         <Markdown>{t("pages.legal.date", { date: formatDate("2026-11-24", locale) })}</Markdown>
 

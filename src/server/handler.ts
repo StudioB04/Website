@@ -5,8 +5,7 @@
 
 import { locales, type Locale } from "@/i18n";
 import { LOCALE_COOKIE, resolveLocale } from "@/i18n/preference";
-import type { LinkedinPage } from "@/api/Linkedin";
-import { LINKEDIN_PAGE_SIZE } from "@/config";
+import { LINKEDIN_PAGE_SIZE, type LinkedinPage } from "@/api/Linkedin";
 
 export interface RenderResult {
   html: string;

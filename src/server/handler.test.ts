@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locale } from "@/i18n";
 import type { LinkedinPage } from "@/api/Linkedin";
 import createLinkedinPostMock from "@/api/Linkedin/Linkedin.mock";
-import { LINKEDIN_PAGE_SIZE } from "@/config";
+import { LINKEDIN_PAGE_SIZE } from "@/api/Linkedin";
 import { createHandler, type RenderResult } from "./handler";
 
 const template = `<!doctype html><html lang="fr"><head><!--app-head--></head><body><div id="root"><!--app-html--></div><!--app-data--></body></html>`;
@@ -11,7 +11,7 @@ const result: RenderResult = { html: "<h1>Accueil</h1>", head: "<title>Accueil</
 
 const render = vi.fn(async (path: string, locale: Locale): Promise<RenderResult> => ({ ...result, html: `<h1>${path}</h1>`, locale }));
 const linkedin: LinkedinPage = {
-  posts: [createLinkedinPostMock({ id: "urn:li:share:1", commentary: "Prix : $& 100 € </script>" })],
+  posts: [createLinkedinPostMock({ id: "urn:li:share:1", text: "Prix : $& 100 € </script>" })],
   meta: { totalCount: 1, hasPrevious: false, hasNext: false },
 };
 const getLinkedinPosts = vi.fn<(page: { from: number; length: number }) => Promise<LinkedinPage>>(async () => linkedin);
@@ -228,7 +228,7 @@ describe("/api/linkedin-posts", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
-    expect(await response.json()).toEqual(linkedin);
+    expect(await response.json()).toEqual(JSON.parse(JSON.stringify(linkedin)));
   });
 
   it("asks for the page of the query, the first posts of a normal page when the query says nothing", async () => {

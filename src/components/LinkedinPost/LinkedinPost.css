@@ -9,15 +9,58 @@
 
   .linkedin-post__image {
     inline-size: 100%;
-    aspect-ratio: 1 / 1;
-    object-fit: cover;
+    border-block-end: var(--ds-border-primary-1px);
+  }
+
+  .linkedin-post__repost {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-spacing-md);
+    padding: var(--ds-spacing-xl);
+    background-color: var(--ds-bg-secondary);
+    border-block-end: var(--ds-border-primary-1px);
+
+    .linkedin-post__repost__image {
+      inline-size: 100%;
+      border-radius: var(--ds-radius-lg);
+      border: var(--ds-border-primary-1px);
+    }
+
+    .linkedin-post__repost__author {
+      display: flex;
+      align-items: center;
+      gap: var(--ds-spacing-md);
+
+      .linkedin-post__repost__author__image {
+        block-size: 3rem;
+        aspect-ratio: 1 / 1;
+        border-radius: var(--ds-radius-lg);
+      }
+
+      .linkedin-post__repost__author__name {
+        font-size: var(--ds-font-size-text-lg);
+        font-weight: var(--ds-font-weight-bold);
+      }
+    }
   }
 
   .linkedin-post__body {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--ds-spacing-lg);
+    gap: var(--ds-spacing-3xl);
     padding: var(--ds-spacing-xl);
+
+    .linkedin-post__body__date {
+      font-size: var(--ds-font-size-text-xs);
+      font-weight: var(--ds-font-weight-semibold);
+      color: var(--ds-text-secondary);
+    }
+
+    .linkedin-post__body__hashtags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--ds-spacing-sm);
+    }
   }
 }

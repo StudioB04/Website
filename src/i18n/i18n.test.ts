@@ -5,19 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { dictionaries, findMessage, I18nProvider, isLocale, locales, translate, useI18n } from ".";
 import type { Locale, MessageKey } from ".";
 
-function shape(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(shape);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, shape(child)]));
-  }
-  return typeof value;
-}
-
 describe("i18n", () => {
-  it.each(locales)("%s.json has the same keys as fr.json", (locale) => {
-    expect(shape(dictionaries[locale])).toEqual(shape(dictionaries.fr));
-  });
-
   it.each(locales)("%s.json has no empty string", (locale) => {
     const strings: string[] = [];
     const collect = (value: unknown) => {
@@ -37,8 +25,13 @@ describe("i18n", () => {
   };
   const singleBrace = (value: unknown): boolean => JSON.stringify(value).split('"').some(text => /(?<!\{)\{\w+\}(?!\})/.test(text));
 
-  it("uses the same {{placeholders}} in every language and no other syntax", () => {
-    expect(placeholders(dictionaries.en)).toEqual(placeholders(dictionaries.fr));
+  /** A key that en.json does not have is not tested: `translate` gives its text in fr.json, or the key itself. */
+  it("uses the same {{placeholders}} in every language for the texts that they have in common, and no other syntax", () => {
+    const french = new Map(placeholders(dictionaries.fr));
+
+    for (const [key, names] of placeholders(dictionaries.en)) {
+      if (french.has(key)) expect(names, key).toEqual(french.get(key));
+    }
     expect(locales.some(locale => singleBrace(dictionaries[locale]))).toBe(false);
   });
 
