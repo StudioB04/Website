@@ -1,4 +1,10 @@
-[![Netlify Status](https://api.netlify.com/api/v1/badges/12d1512b-da53-4f5e-9598-622143a2b0e6/deploy-status)](https://app.netlify.com/projects/studiob04/deploys)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-%23D97757.svg?style=for-the-badge&logo=claudecode&logoColor=white)
+![NodeJS](https://img.shields.io/badge/node.js-%236DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white)
+![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
+![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
+![React Router](https://img.shields.io/badge/React_Router-%23CA4245.svg?style=for-the-badge&logo=react-router&logoColor=white)
+![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![Netlify](https://img.shields.io/badge/netlify-%23000000.svg?style=for-the-badge&logo=netlify&logoColor=#00C7B7)
 
 # Site StudioB04
 
@@ -28,8 +34,8 @@ Le site est alors sur http://localhost:5173, et aussi sur le réseau local (`vit
 | `npm run dev`                       | Serveur de développement (Vite), sans le serveur Node : pas de posts LinkedIn |
 | `npm run build`                     | Build client (`dist/client`) puis fonction serveur (`netlify/functions`)      |
 | `npx netlify dev --dir dist/client` | Après `npm run build` : sert le site avec le runtime des fonctions Netlify    |
-| `npm test`                          | Tests unitaires en mode watch (Vitest)                                        |
-| `npm run test:run`                  | Tests unitaires, une seule exécution                                          |
+| `npm test`                          | Tests unitaires, une seule exécution (Vitest)                                 |
+| `npm run test:watch`                | Tests unitaires en mode watch                                                 |
 | `npm run typecheck`                 | Vérification TypeScript                                                       |
 | `npm run deploy:preprod`            | Déploie la préprod sur Netlify, depuis `main` (voir « Hébergement »)          |
 | `npm run deploy:prod`               | Déploie la production sur Netlify, depuis `main`, après confirmation          |
@@ -164,7 +170,8 @@ src/server/render.tsx       render(url) : le rendu statique d'une page (HTML, <h
 src/server/linkedinPosts.ts loadLinkedinPosts : lit une page de posts avec le jeton de l'environnement, la garde 5 minutes (et ses tests)
 src/server/site.ts          l'entrée de la fonction Netlify
 netlify.toml                dossier publié, dossier de la fonction et Node 24 (sa commande de build ne sert que si Netlify construit)
-scripts/deploy.ts           npm run deploy:preprod et deploy:prod : vérifie Git, construit, envoie avec le CLI de Netlify (et ses tests)
+scripts/deploy/deploy.ts    npm run deploy:preprod et deploy:prod : vérifie Git, construit, envoie avec le CLI de Netlify (et ses tests)
+scripts/index.ts            ré-exporte chaque script : un script = un dossier scripts/<nom>/ (<nom>.ts et son test), une ligne ici
 vite.config.ts              Vite, React, Tailwind, Vitest
 src/
   App.tsx                   fournit la langue (I18nProvider) et le design system (StudioB04Provider), et affiche <Router />
@@ -193,7 +200,7 @@ Pour ajouter un composant : créer `src/components/<Nom>/<Nom>.tsx` (`export def
 1. Créer `src/pages/<Nom>/<Nom>.tsx` (`export default function <Nom>`), par exemple `src/pages/About/About.tsx` : la route existe aussitôt, il n'y a rien à déclarer ni à exporter. Une page dans un sous-dossier (`src/pages/Print/Global/Global.tsx`) a l'adresse de ses dossiers parents suivie de la sienne.
 2. Dans `locales/fr.json` et `locales/en.json`, ajouter sous `pages` un bloc dont la clé est le nom du dossier en camelCase (`"about"` ; pour une page imbriquée, le bloc `"global"` se place dans le bloc `"print"`), avec `pageTitle` et `description` (obligatoires : ils servent au `<head>`). L'adresse est le nom du dossier en kebab-case, rien à écrire pour elle. Les autres champs (`heading`, `intro`…) sont lus par la page avec `t("pages.about.heading")`.
 3. Pour l'afficher dans le menu principal : ajouter son identifiant à la liste de `MainNavigationInner` (`src/layouts/MainNavigation/MainNavigation.tsx`, aujourd'hui `["web", "print", "enseignes", "salons"]`) et un `link` (le libellé du lien) à son bloc `pages` dans les deux langues.
-4. Lancer `npm run test:run` : un test échoue si une page n'a pas son titre et sa description dans les deux langues, et le test « renders $path » vérifie qu'elle s'affiche à chacune de ses adresses.
+4. Lancer `npm test` : un test échoue si une page n'a pas son titre et sa description dans les deux langues, et le test « renders $path » vérifie qu'elle s'affiche à chacune de ses adresses.
 
 ## Ajouter une langue
 
@@ -254,11 +261,11 @@ Un seul projet Netlify, `studiob04` (app.netlify.com/projects/studiob04), qui se
 | `npm run deploy:preprod` | Déploiement « brouillon » à une adresse fixe, `https://preprod--studiob04.netlify.app` : chaque envoi remplace le précédent. Pages en `noindex`, pas de sitemap. |
 | `npm run deploy:prod`    | Déploiement en production, après confirmation (taper `prod`). `VITE_SITE_URL=https://www.studiob04.fr`, pages indexables.                                        |
 
-Dans les deux cas, `scripts/deploy.ts` enchaîne, et s'arrête à la première étape qui refuse (rien n'est alors envoyé) :
+Dans les deux cas, `scripts/deploy/deploy.ts` enchaîne, et s'arrête à la première étape qui refuse (rien n'est alors envoyé) :
 
 1. Git : la branche est `main`, il n'y a rien à commiter, et `main` est identique à `origin/main` (on ne déploie que du code poussé) ;
 2. `LINKEDIN_ACCESS_TOKEN` et `LINKEDIN_AUTHOR` sont dans `.env.local` ;
-3. `npm run typecheck`, puis `npm run test:run` ;
+3. `npm run typecheck`, puis `npm test` ;
 4. `npm run build`, avec `VITE_SITE_URL` et `VITE_NOINDEX` de la cible ;
 5. pour la production seulement, la confirmation ;
 6. `npx netlify-cli deploy --no-build`, avec les variables LinkedIn passées à la fonction comme secrets de ce déploiement, et le commit (`abc1234 titre`) comme message du déploiement.
@@ -270,7 +277,7 @@ Dans les deux cas, `scripts/deploy.ts` enchaîne, et s'arrête à la première �
 3. `npm run deploy:preprod`, puis vérifier la préprod (voir ci-dessous) ;
 4. plus tard, au basculement de `www.studiob04.fr` : ajouter le domaine au projet (Domain management), régler le DNS, puis `npm run deploy:prod`. **Ne pas lancer `deploy:prod` avant** : le site serait publié, indexable, sur `studiob04.netlify.app` avec un canonical vers `www.studiob04.fr`, qui n'est pas encore sur Netlify.
 
-**À vérifier au premier déploiement :** l'adresse affichée par Netlify est bien `preprod--studiob04.netlify.app` (sinon corriger `TARGETS.preprod.siteUrl` dans `scripts/deploy.ts`, car canonical et `hreflang` en dépendent) ; la page Actualités affiche des posts ; une adresse inconnue répond 404 avec la page d'erreur ; les journaux de la fonction (Netlify → Logs → Functions) ne montrent pas d'erreur. Selon l'offre Netlify, un déploiement hors production peut être privé (connexion Netlify demandée) : c'est un réglage du projet.
+**À vérifier au premier déploiement :** l'adresse affichée par Netlify est bien `preprod--studiob04.netlify.app` (sinon corriger `TARGETS.preprod.siteUrl` dans `scripts/deploy/deploy.ts`, car canonical et `hreflang` en dépendent) ; la page Actualités affiche des posts ; une adresse inconnue répond 404 avec la page d'erreur ; les journaux de la fonction (Netlify → Logs → Functions) ne montrent pas d'erreur. Selon l'offre Netlify, un déploiement hors production peut être privé (connexion Netlify demandée) : c'est un réglage du projet.
 
 **Pas d'indexation en préprod :** toutes les pages portent `<meta name="robots" content="noindex" />`, `sitemap.xml` répond 404, et `robots.txt` n'interdit rien. C'est voulu : un `Disallow` empêcherait les moteurs de lire la balise `noindex`. Cela n'empêche pas l'accès : une préprod est lisible par quiconque connaît l'adresse (une protection par mot de passe dépend de l'offre Netlify). Ne pas y mettre de contenu confidentiel.
 

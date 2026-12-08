@@ -94,7 +94,7 @@ export async function deploy(name: string | undefined, io: Io) {
   const secrets = readSecrets(io);
 
   runOrFail(io, "Type check", "npm", ["run", "typecheck"]);
-  runOrFail(io, "Tests", "npm", ["run", "test:run"]);
+  runOrFail(io, "Tests", "npm", ["run", "test"]);
   runOrFail(io, `Build for ${target.label} (${target.siteUrl})`, "npm", ["run", "build"], {
     VITE_SITE_URL: target.siteUrl,
     VITE_NOINDEX: String(target.noindex),

@@ -11,11 +11,11 @@
     "build": "npm run build:client && npm run build:function",
     "build:client": "vite build --outDir dist/client",
     "build:function": "vite build --ssr src/server/site.ts --outDir netlify/functions && node -e \"fs.rmSync('dist/client/index.html')\"",
-    "test": "vitest",
-    "test:run": "vitest run",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "deploy:preprod": "node scripts/deploy.ts preprod",
-    "deploy:prod": "node scripts/deploy.ts prod"
+    "deploy:preprod": "node scripts/deploy/deploy.ts preprod",
+    "deploy:prod": "node scripts/deploy/deploy.ts prod"
   },
   "dependencies": {
     "@studio_b04/ds": "^0.3.5",

@@ -1,4 +1,4 @@
-# Le site est déployé à la main, depuis la machine : `npm run deploy:preprod` ou `npm run deploy:prod` (scripts/deploy.ts), qui construisent puis envoient avec le CLI.
+# Le site est déployé à la main, depuis la machine : `npm run deploy:preprod` ou `npm run deploy:prod` (scripts/deploy/deploy.ts), qui construisent puis envoient avec le CLI.
 # La commande de build ci-dessous ne sert que si Netlify construit lui-même (projet relié au dépôt) : par prudence, elle produit une préprod non indexée.
 [build]
   command = "VITE_SITE_URL=$DEPLOY_PRIME_URL VITE_NOINDEX=true npm run build"

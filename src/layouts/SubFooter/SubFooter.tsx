@@ -13,8 +13,8 @@ export default function SubFooter() {
   }, [subFooterRef]);
 
   return (
-    <footer id="sub-footer" ref={subFooterRef} className="sub-footer" role="complementary">
+    <aside id="sub-footer" ref={subFooterRef} className="sub-footer">
       StudioB04 | {t("common.copyright", { year: new Date().getFullYear() })}
-    </footer>
+    </aside>
   );
 }

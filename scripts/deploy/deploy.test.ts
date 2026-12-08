@@ -110,7 +110,7 @@ describe("deploy", () => {
 
       await deploy("preprod", io);
 
-      expect(commands(calls).slice(0, 4)).toEqual(["git fetch origin main --quiet", "npm run typecheck", "npm run test:run", "npm run build"]);
+      expect(commands(calls).slice(0, 4)).toEqual(["git fetch origin main --quiet", "npm run typecheck", "npm run test", "npm run build"]);
       expect(calls[3].env).toEqual({ VITE_SITE_URL: `https://preprod--${SITE}.netlify.app`, VITE_NOINDEX: "true" });
       const args = deployArgs(calls) ?? [];
       expect(args).toEqual(
@@ -194,8 +194,8 @@ describe("deploy", () => {
 
   describe("a failing step", () => {
     it.each([
-      ["npm run typecheck", ["npm run test:run", "npm run build", "npx"]],
-      ["npm run test:run", ["npm run build", "npx"]],
+      ["npm run typecheck", ["npm run test", "npm run build", "npx"]],
+      ["npm run test", ["npm run build", "npx"]],
       ["npm run build", ["npx"]],
     ])("stops after %s and deploys nothing", async (failing, notRun) => {
       const { io, calls } = createIo({ failing });

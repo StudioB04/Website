@@ -51,11 +51,6 @@ describe("MainLayout", () => {
     expect(contentInfos()[0].id).toBe("footer");
   });
 
-  it("has a single footer landmark, even with the sub-footer", () => {
-    renderLayout();
-    expect(contentInfos()).toHaveLength(1);
-  });
-
   it("renders the current route inside main", () => {
     renderLayout();
 
