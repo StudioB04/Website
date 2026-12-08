@@ -65,8 +65,6 @@
       "link": "Legal notice",
       "pageTitle": "Legal notice",
       "title": "Legal notice",
-      "description": "Legal notice for the StudioB04 website.",
-      "heading": "Legal notice",
       "date": "Last updated: **_{{date}}_**",
       "brand": {
         "title": "Trademarks and copyright",
@@ -127,6 +125,11 @@
       },
       "read": "Read on LinkedIn",
       "read-label": "Read on LinkedIn: post from {{date}}"
+    },
+    "contact": {
+      "pageTitle": "Contact",
+      "title": "Contact",
+      "description": "Get in touch with the StudioB04 studio for your digital, print, signage or trade show stand project."
     }
   }
 }

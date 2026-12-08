@@ -10,62 +10,62 @@
     block-size: var(--main-layout-header-size-min);
     border-color: var(--ds-border-primary);
     box-shadow: 0 var(--ds-size-20px) var(--ds-size-20px) calc(-1 * var(--ds-size-10px)) rgba(0 0 0 / 15%);
-    transform: skewY(var(--main-layout-skew-angle));
+    transform: skewY(-0.5deg);
   }
 }
 
 .main-layout {
-  --main-layout-header-size-max: 4rem;
-  --main-layout-header-size-min: 3rem;
-  --main-layout-skew-angle: -0.2deg;
-  --main-layout-vertical-padding: var(--ds-spacing-xl);
-  --main-layout-horizontal-padding: var(--ds-spacing-lg);
-  --main-layout-border-radius: var(--ds-radius-lg);
-
   position: relative;
   display: flex;
   flex-direction: column;
-  padding-inline: var(--main-layout-horizontal-padding);
   min-block-size: 100dvh;
   margin-inline: auto;
   background-color: var(--ds-bg-primary);
+  padding-inline: var(--ds-spacing-xl);
   margin-block-end: var(--main-layout-horizontal-padding);
 
+  --main-layout-header-size-max: 4.5rem;
+  --main-layout-header-size-min: 3.25rem;
+  --main-layout-top-padding: var(--ds-spacing-2xl);
+  --main-layout-bottom-padding: var(--ds-spacing-xl);
+  --main-layout-horizontal-padding: var(--ds-spacing-xl);
+  --main-layout-border-radius: var(--ds-radius-lg);
+
   @media screen and (width > 37.5rem) {
-    --main-layout-header-size-max: 5rem;
-    --main-layout-header-size-min: 3rem;
-    --main-layout-skew-angle: -0.25deg;
-    --main-layout-vertical-padding: var(--ds-spacing-5xl);
-    --main-layout-horizontal-padding: var(--ds-spacing-xl);
+    --main-layout-header-size-max: 4.5rem;
+    --main-layout-header-size-min: 3.5rem;
+    --main-layout-top-padding: var(--ds-spacing-3xl);
+    --main-layout-bottom-padding: var(--ds-spacing-2xl);
+    --main-layout-horizontal-padding: var(--ds-spacing-2xl);
     --main-layout-border-radius: var(--ds-radius-xl);
   }
 
   /* md */
   @media screen and (width > 61.25rem) {
-    --main-layout-header-size-max: 6rem;
-    --main-layout-header-size-min: 3.5rem;
-    --main-layout-skew-angle: -0.35deg;
-    --main-layout-vertical-padding: var(--ds-spacing-7xl);
-    --main-layout-horizontal-padding: var(--ds-spacing-2xl);
+    --main-layout-header-size-max: 5rem;
+    --main-layout-header-size-min: 4rem;
+    --main-layout-top-padding: var(--ds-spacing-4xl);
+    --main-layout-bottom-padding: var(--ds-spacing-3xl);
+    --main-layout-horizontal-padding: var(--ds-spacing-3xl);
     --main-layout-border-radius: var(--ds-radius-2xl);
   }
 
   /* lg */
   @media screen and (width > 75rem) {
-    --main-layout-header-size-max: 7rem;
-    --main-layout-header-size-min: 4rem;
-    --main-layout-skew-angle: -0.5deg;
-    --main-layout-vertical-padding: var(--ds-spacing-8xl);
+    --main-layout-header-size-max: 6rem;
+    --main-layout-header-size-min: 4.25rem;
+    --main-layout-top-padding: var(--ds-spacing-5xl);
+    --main-layout-bottom-padding: var(--ds-spacing-3xl);
     --main-layout-horizontal-padding: var(--ds-spacing-3xl);
-    --main-layout-border-radius: var(--ds-radius-3xl);
+    --main-layout-border-radius: var(--ds-radius-2xl);
   }
 
   /* xl */
   @media screen and (width > 115rem) {
-    --main-layout-header-size-max: 8rem;
-    --main-layout-header-size-min: 4rem;
-    --main-layout-skew-angle: -0.5deg;
-    --main-layout-vertical-padding: var(--ds-spacing-5xl);
+    --main-layout-header-size-max: 7rem;
+    --main-layout-header-size-min: 4.25rem;
+    --main-layout-top-padding: var(--ds-spacing-3xl);
+    --main-layout-bottom-padding: var(--ds-spacing-3xl);
     --main-layout-horizontal-padding: var(--ds-spacing-3xl);
     --main-layout-border-radius: var(--ds-radius-3xl);
   }
@@ -114,11 +114,12 @@
   position: relative;
   flex-grow: 1;
   background-image: linear-gradient(to bottom, var(--ds-bg-secondary) 50%, var(--ds-bg-primary));
-  padding-block: var(--main-layout-vertical-padding);
   padding-inline: var(--main-layout-horizontal-padding);
+  padding-block-start: var(--main-layout-top-padding);
+  padding-block-end: var(--main-layout-bottom-padding);
   border-radius: var(--main-layout-border-radius);
   border: var(--ds-border-primary-1px);
-  min-block-size: calc(100cqh - var(--header-height) - var(--main-layout-vertical-padding));
+  min-block-size: calc(100cqh - var(--header-height) - var(--footer-height) - var(--subfooter-height));
   box-shadow: inset 0 var(--ds-size-10px) var(--ds-size-10px) calc(-1 * var(--ds-size-5px)) rgba(0 0 0 / 20%);
   z-index: 1;
   overflow: clip;
@@ -135,10 +136,8 @@
     position: absolute;
     inset-block-start: 0;
     flex: none;
-    inline-size: calc(100% + 2 * var(--main-layout-horizontal-padding));
-    block-size: calc(100cqh + 2 * var(--ds-spacing-lg));
-    margin: calc(-1 * var(--main-layout-horizontal-padding)) calc(-1 * var(--main-layout-horizontal-padding))
-      calc(-100cqh - var(--main-layout-horizontal-padding));
+    inline-size: 100%;
+    block-size: 100cqh;
     background-image: var(--dot), var(--dot);
     background-size: var(--dot-gap) calc(var(--dot-gap) * 2);
     background-position:
@@ -158,12 +157,14 @@
   }
 
   .main-layout__inner__top-button {
+    --top-button-size: var(--ds-size-40px);
+
     position: fixed;
-    inset-block-end: calc(var(--footer-height) + var(--subfooter-height) + 1.5 * var(--main-layout-vertical-padding));
+    inset-block-end: calc(var(--top-button-size) + var(--subfooter-height));
     inset-inline-end: calc(2 * var(--main-layout-horizontal-padding));
     display: flex;
-    inline-size: var(--ds-size-40px);
-    block-size: var(--ds-size-40px);
+    inline-size: var(--top-button-size);
+    block-size: var(--top-button-size);
     align-items: center;
     justify-content: center;
     border-radius: var(--ds-radius-xs);
@@ -199,7 +200,7 @@
   container-type: inline-size;
   position: relative;
   overflow: hidden;
-  margin-block-start: var(--main-layout-horizontal-padding);
+  margin-block-start: var(--main-layout-bottom-padding);
 }
 
 .main-layout__subfooter {
@@ -208,5 +209,5 @@
   container-type: inline-size;
   position: relative;
   overflow: hidden;
-  margin-block-start: var(--main-layout-horizontal-padding);
+  margin-block-start: var(--main-layout-bottom-padding);
 }

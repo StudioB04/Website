@@ -24,6 +24,10 @@ describe("page data", () => {
       );
     });
 
+    it("writes the language of the visitor alone, which every page has", () => {
+      expect(renderPageData({ locale: "en" })).toBe(`<script type="application/json" id="${PAGE_DATA_ID}">{"locale":"en"}</script>`);
+    });
+
     it("keeps a null value, which says that the posts could not be read", () => {
       expect(renderPageData({ linkedinPosts: null })).toContain('{"linkedinPosts":null}');
     });
@@ -45,6 +49,10 @@ describe("page data", () => {
       const data = { linkedinPosts: createLinkedinData([{ ...post, commentary: `</script> \u2028 $& "x"` }]) };
 
       expect(readPageData(pageWith(renderPageData(data)))).toEqual(data);
+    });
+
+    it("reads the language of the visitor", () => {
+      expect(readPageData(pageWith(renderPageData({ locale: "en" })))).toEqual({ locale: "en" });
     });
 
     it("reads the document of the page by default", () => {

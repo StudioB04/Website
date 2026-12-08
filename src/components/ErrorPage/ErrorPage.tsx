@@ -1,9 +1,10 @@
 import { useI18n } from "@/i18n";
-import { getPath } from "@/router";
-import { Button, Markdown } from "@studio_b04/ds/uikit";
+import { Routes } from "@/router";
+import { Markdown } from "@studio_b04/ds/uikit";
+import InternalLink from "../InternalLink/InternalLink";
 
 export default function ErrorPage({ status = 404 }: { status?: number }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
 
   return (
     <section className="container mx-auto flex flex-col gap-xl items-center justify-center py-10xl">
@@ -13,7 +14,7 @@ export default function ErrorPage({ status = 404 }: { status?: number }) {
 
       <Markdown className="text-xl text-secondary text-center mbe-3xl">{t("pages.error.text")}</Markdown>
 
-      <Button href={getPath("home", locale)} label={t("common.buttons.back-to-home")} />
+      <InternalLink as="button" href={Routes.Home} label={t("common.buttons.back-to-home")} />
     </section>
   );
 }

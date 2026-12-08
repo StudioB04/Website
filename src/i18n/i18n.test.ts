@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dictionaries, findMessage, I18nProvider, isLocale, locales, translate, useI18n } from ".";
 import type { Locale, MessageKey } from ".";
 
@@ -158,6 +158,19 @@ describe("useI18n", () => {
 
     expect(result.current.locale).toBe("fr");
     expect(result.current.t("site.name")).toBe(dictionaries.fr.site.name);
+  });
+
+  it("gives setLocale, which calls the onLocaleChange of the provider, and does nothing without one", () => {
+    const onLocaleChange = vi.fn();
+    const { result } = renderHook(() => useI18n(), {
+      wrapper: ({ children }: { children: ReactNode }) => createElement(I18nProvider, { locale: "fr", onLocaleChange, children }),
+    });
+
+    result.current.setLocale("en");
+    expect(onLocaleChange).toHaveBeenCalledExactlyOnceWith("en");
+
+    const { result: alone } = renderHook(() => useI18n());
+    expect(() => alone.current.setLocale("en")).not.toThrow();
   });
 
   it("keeps the same t between renders and changes it with the locale", () => {

@@ -65,8 +65,6 @@
       "link": "Mentions légales",
       "pageTitle": "Mentions légales",
       "title": "Mentions légales",
-      "description": "Mentions légales du site StudioB04.",
-      "heading": "Mentions légales",
       "date": "Dernière mise à jour : **_{{date}}_**",
       "brand": {
         "title": "Marques et droits d'auteur",
@@ -82,7 +80,7 @@
       },
       "hosting": {
         "title": "Hébergement et gestion de contenu",
-        "content": "Les noms de domaines liés à ce site sont gérés par [OVH](!!https://www.ovh.com/) (Siège social : 2 rue Kellermann, 59100 Roubaix) et administrés par **M. Thomas PIERRE**, en qualité de gérant de la société **StudioB04**.\n\nL'hébergement du site est assuré par [Netlify](!!https://www.netlify.com/) et la gestion de son contenu est réalisée par **M. Thomas PIERRE**, en qualité de webmaster."
+        "content": "Les noms de domaines liés à ce site sont gérés par [OVH](!!https://www.ovh.com/) (2 rue Kellermann, 59100 Roubaix) et administrés par **M. Thomas PIERRE**, en qualité de gérant de la société **StudioB04**.\n\nL'hébergement du site est assuré par [Netlify](!!https://www.netlify.com/) (101 2nd St, Suite 575, San Francisco, CA 94105, États-Unis) et la gestion de son contenu est réalisée par **M. Thomas PIERRE**, en qualité de webmaster."
       }
     },
     "web": {
@@ -127,6 +125,11 @@
       },
       "read": "Lire sur LinkedIn",
       "read-label": "Lire sur LinkedIn : post du {{date}}"
+    },
+    "contact": {
+      "pageTitle": "Contact",
+      "title": "Contact",
+      "description": "Contactez le studio StudioB04 pour votre projet numérique, imprimé, d'enseigne ou de stand de salon."
     }
   }
 }

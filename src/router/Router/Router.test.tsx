@@ -11,10 +11,10 @@ vi.mock("@/pages/Home/Home", () => ({
   },
 }));
 
-function renderAt(path: string) {
+function renderAt(path: string, locale?: "fr" | "en") {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <App pageData={locale ? { locale } : undefined} />
     </MemoryRouter>,
   );
 }
@@ -37,21 +37,21 @@ describe("Router", () => {
     expect(screen.getByRole("main")).toBeDefined();
   });
 
-  it("shows the 500 page in English under /en/", () => {
-    renderAt("/en/");
+  it("shows the 500 page in English for an English visitor", () => {
+    renderAt("/", "en");
 
     expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.error.title", { status: 500 }) })).toBeDefined();
   });
 
   it("does not affect the other pages", () => {
-    renderAt("/legal/");
+    renderAt("/mentions-legales");
 
-    expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.legal.heading })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.legal.title })).toBeDefined();
     expect(screen.queryByText(translate("fr", "pages.error.title", { status: 500 }))).toBeNull();
   });
 
   it("shows the 404 page, not the 500 page, for an unknown address", () => {
-    renderAt("/does-not-exist/");
+    renderAt("/does-not-exist");
 
     expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 404 }) })).toBeDefined();
     expect(screen.queryByText(translate("fr", "pages.error.title", { status: 500 }))).toBeNull();

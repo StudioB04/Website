@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Locale } from "@/i18n";
 import { LINKEDIN_DEFAULT_COUNT } from "@/linkedin";
 import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
 import type { LinkedinData } from "@/linkedin";
@@ -8,7 +9,7 @@ import { createHandler, type RenderResult } from "./handler";
 const template = `<!doctype html><html lang="fr"><head><!--app-head--></head><body><div id="root"><!--app-html--></div><!--app-data--></body></html>`;
 const result: RenderResult = { html: "<h1>Accueil</h1>", head: "<title>Accueil</title>", data: "", locale: "fr", status: 200 };
 
-const render = vi.fn(async (path: string): Promise<RenderResult> => ({ ...result, html: `<h1>${path}</h1>` }));
+const render = vi.fn(async (path: string, locale: Locale): Promise<RenderResult> => ({ ...result, html: `<h1>${path}</h1>`, locale }));
 const linkedin = createLinkedinData([createLinkedinPost({ id: "urn:li:share:1", commentary: "Prix : $& 100 € </script>" })]);
 const getLinkedinPosts = vi.fn<(page: { start: number; count: number }) => Promise<LinkedinData | null>>(async () => linkedin);
 
@@ -16,7 +17,7 @@ function setup(options: { noindex?: boolean } = {}) {
   return createHandler({
     template,
     render,
-    getAllRoutes: () => [{ path: "/" }, { path: "/en/" }],
+    routes: ["/", "/mentions-legales"],
     getLinkedinPosts,
     siteUrl: "https://example.com",
     noindex: options.noindex ?? false,
@@ -31,10 +32,10 @@ beforeEach(() => {
 });
 
 describe("pages", () => {
-  it("fills the template with the head, the page and its data, and says the page is in the language of the address", async () => {
+  it("fills the template with the head, the page and its data, and says the language of the page", async () => {
     render.mockResolvedValueOnce({ html: "<h1>Home</h1>", head: "<title>Home</title>", data: '<script id="page-data"></script>', locale: "en", status: 200 });
 
-    const response = await get("/en/");
+    const response = await get("/");
     const body = await response.text();
 
     expect(response.status).toBe(200);
@@ -46,10 +47,29 @@ describe("pages", () => {
     expect(body).not.toContain("<!--app-");
   });
 
-  it("renders the path of the request", async () => {
-    await get("/print/global/?utm=1");
+  it("renders the path of the request, without its query", async () => {
+    await get("/mentions-legales?utm=1");
 
-    expect(render).toHaveBeenCalledWith("/print/global/");
+    expect(render).toHaveBeenCalledWith("/mentions-legales", "fr");
+  });
+
+  it("renders the page in the language of the cookie, otherwise of the browser, otherwise in French", async () => {
+    await get("/", { headers: { cookie: "theme=dark; lang=en", "accept-language": "fr-FR,fr;q=0.9" } });
+    await get("/", { headers: { "accept-language": "en-US,en;q=0.9,fr;q=0.8" } });
+    await get("/");
+
+    expect(render.mock.calls.map(([, locale]) => locale)).toEqual(["en", "en", "fr"]);
+  });
+
+  it("tells the CDN that a page depends on the cookie and on the language of the browser, the not found page included, and nothing else does", async () => {
+    render.mockResolvedValueOnce({ ...result, status: 404 });
+
+    for (const response of [await get("/"), await get("/inconnue")]) {
+      expect(response.headers.get("Netlify-Vary")).toBe("language=fr|en,cookie=lang");
+    }
+    for (const path of ["/robots.txt", "/sitemap.xml", "/api/linkedin-posts"]) {
+      expect((await get(path)).headers.get("Netlify-Vary"), path).toBeNull();
+    }
   });
 
   it("writes a text with $ signs as it is", async () => {
@@ -61,7 +81,7 @@ describe("pages", () => {
   it("answers with the status of the render: the not found page is rendered with a 404", async () => {
     render.mockResolvedValueOnce({ ...result, html: "<h1>Erreur 404</h1>", status: 404 });
 
-    const response = await get("/inconnue/");
+    const response = await get("/inconnue");
 
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("<h1>Erreur 404</h1>");
@@ -70,7 +90,7 @@ describe("pages", () => {
   it("lets the CDN keep the pages, the not found one included, and the browser always ask again", async () => {
     render.mockResolvedValueOnce({ ...result, status: 404 });
 
-    for (const response of [await get("/"), await get("/inconnue/")]) {
+    for (const response of [await get("/"), await get("/inconnue")]) {
       expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
       expect(response.headers.get("Netlify-CDN-Cache-Control")).toContain("s-maxage=300");
     }
@@ -94,19 +114,32 @@ describe("pages", () => {
 });
 
 describe("addresses", () => {
-  it("redirects an address without its final slash to the one with it, query kept", async () => {
-    const response = await get("/print?x=1&y=2");
+  it("redirects an address with a final slash to the one without it, query kept: one address per page", async () => {
+    const response = await get("/mentions-legales/?x=1&y=2");
 
     expect(response.status).toBe(301);
-    expect(response.headers.get("Location")).toBe("/print/?x=1&y=2");
+    expect(response.headers.get("Location")).toBe("/mentions-legales?x=1&y=2");
     expect(render).not.toHaveBeenCalled();
   });
 
+  it("removes every final slash, and does not redirect the root", async () => {
+    expect((await get("/mentions-legales//")).headers.get("Location")).toBe("/mentions-legales");
+    expect((await get("/")).status).toBe(200);
+  });
+
   it("never redirects to another site, whatever the slashes at the start", async () => {
-    const response = await get("//example.org/evil");
+    const response = await get("//example.org/evil/");
 
     expect(response.status).toBe(301);
-    expect(response.headers.get("Location")).toBe("/example.org/evil/");
+    expect(response.headers.get("Location")).toBe("/example.org/evil");
+    expect((await get("//")).headers.get("Location")).toBe("/");
+  });
+
+  it("renders an address with slashes at the start but none at the end as it is: the page will not be found, nothing is redirected", async () => {
+    const response = await get("//example.org/evil");
+
+    expect(response.status).not.toBe(301);
+    expect(render).toHaveBeenCalledWith("//example.org/evil", "fr");
   });
 
   it.each(["/favicon.ico", "/assets/index-abc.js", "/images/missing.png"])("answers 404 for the file %s without rendering a page", async path => {
@@ -134,7 +167,7 @@ describe("robots.txt and sitemap.xml", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/xml; charset=utf-8");
     expect(body).toContain(`<url><loc>https://example.com/</loc><lastmod>${today}</lastmod></url>`);
-    expect(body).toContain(`<url><loc>https://example.com/en/</loc><lastmod>${today}</lastmod></url>`);
+    expect(body).toContain(`<url><loc>https://example.com/mentions-legales</loc><lastmod>${today}</lastmod></url>`);
   });
 
   it("has no sitemap and no Disallow in the preproduction, or the noindex tag would never be read", async () => {
@@ -146,7 +179,7 @@ describe("robots.txt and sitemap.xml", () => {
 });
 
 describe("X-Robots-Tag", () => {
-  const paths = ["/", "/en/", "/blog", "/missing.png", "/robots.txt", "/sitemap.xml", "/api/linkedin-posts", "/api/linkedin-posts?start=abc"];
+  const paths = ["/", "/mentions-legales", "/blog/", "/missing.png", "/robots.txt", "/sitemap.xml", "/api/linkedin-posts", "/api/linkedin-posts?start=abc"];
   const request = (path: string, init?: RequestInit) => new Request(`https://example.com${path}`, init);
 
   it.each(paths)("is noindex on %s in the preproduction", async path => {
@@ -163,7 +196,7 @@ describe("X-Robots-Tag", () => {
     getLinkedinPosts.mockResolvedValueOnce(null);
 
     const answers = [
-      await handle(request("/unknown/")),
+      await handle(request("/unknown")),
       await handle(request("/", { method: "HEAD" })),
       await handle(request("/", { method: "POST" })),
       await handle(request("/api/linkedin-posts")),

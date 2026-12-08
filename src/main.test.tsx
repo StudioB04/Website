@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLinkedinData, createLinkedinPost } from "@/linkedin/linkedinPost.fixture";
 import App from "@/App";
 import { renderPageData, type PageData } from "@/pageData";
-import { dictionaries } from "@/i18n";
+import { dictionaries, translate } from "@/i18n";
 
 type ReactDomClient = typeof import("react-dom/client");
 
@@ -51,6 +51,13 @@ function openPage(path: string, html = "") {
   return document.getElementById("root") as HTMLElement;
 }
 
+/** The page as the server writes it: its HTML, then the script tag with its data (the language of the visitor, the posts). */
+function openPageWithData(path: string, pageData: PageData) {
+  const container = openPage(path, prerendered(path, pageData));
+  document.body.insertAdjacentHTML("beforeend", renderPageData(pageData));
+  return container;
+}
+
 /** main.tsx starts the application as soon as it is imported: it is loaded anew for each scenario. */
 async function runClient() {
   vi.resetModules();
@@ -75,17 +82,17 @@ afterEach(async () => {
 
 describe("main", () => {
   it("renders the app from scratch when #root is empty (dev server)", async () => {
-    const container = openPage("/legal/");
+    const container = openPage("/mentions-legales");
 
     const { createRoot, hydrateRoot } = await runClient();
 
     expect(createRoot).toHaveBeenCalledWith(container);
     expect(hydrateRoot).not.toHaveBeenCalled();
-    expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.fr.pages.legal.heading);
+    expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.fr.pages.legal.title);
   });
 
   it("hydrates the pre-rendered HTML in place when #root already has content", async () => {
-    const container = openPage("/legal/", prerendered("/legal/"));
+    const container = openPage("/mentions-legales", prerendered("/mentions-legales"));
     const heading = container.querySelector("h1");
 
     const { createRoot, hydrateRoot } = await runClient();
@@ -97,14 +104,14 @@ describe("main", () => {
     expect(container.querySelector("h1")).toBe(heading);
   });
 
-  it("hydrates an English page without mismatch", async () => {
-    const container = openPage("/en/legal/", prerendered("/en/legal/"));
+  it("hydrates a page in the language of the server, which is the one of the data script, without mismatch", async () => {
+    const container = openPageWithData("/mentions-legales", { locale: "en" });
 
     const { hydrateRoot } = await runClient();
 
     expect(hydrateRoot).toHaveBeenCalledOnce();
     expect(spy.recoverableErrors).toEqual([]);
-    expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.legal.heading);
+    expect(within(container).getByRole("heading", { level: 1 }).textContent).toBe(dictionaries.en.pages.legal.title);
   });
 
   describe("with the data of the page", () => {
@@ -113,14 +120,8 @@ describe("main", () => {
       createLinkedinPost({ id: "urn:li:share:2", commentary: "Prix : $& 100 € </script>", createdAt: Date.UTC(2026, 10, 20, 8, 0) }),
     ]);
 
-    function openPageWithData(path: string, pageData: PageData) {
-      const container = openPage(path, prerendered(path, pageData));
-      document.body.insertAdjacentHTML("beforeend", renderPageData(pageData));
-      return container;
-    }
-
     it("hydrates the news page with the posts of its data script, without mismatch", async () => {
-      const container = openPageWithData("/blog/", { linkedinPosts });
+      const container = openPageWithData("/actualites", { locale: "fr", linkedinPosts });
       const article = container.querySelector("article");
 
       const { hydrateRoot } = await runClient();
@@ -132,7 +133,7 @@ describe("main", () => {
     });
 
     it("hydrates the news page without mismatch when the build could not read the posts", async () => {
-      const container = openPageWithData("/blog/", { linkedinPosts: null });
+      const container = openPageWithData("/actualites", { locale: "fr", linkedinPosts: null });
 
       await runClient();
 
@@ -140,8 +141,17 @@ describe("main", () => {
       expect(container.textContent).toContain(dictionaries.fr.pages.blog.empty);
     });
 
-    it("hydrates the other pages, which have no data script, without mismatch", async () => {
-      openPage("/legal/", prerendered("/legal/"));
+    it("hydrates the home page in English, which the address does not say, without mismatch", async () => {
+      const container = openPageWithData("/", { locale: "en" });
+
+      await runClient();
+
+      expect(spy.recoverableErrors).toEqual([]);
+      expect(within(container).getByRole("link", { name: translate("en", "common.buttons.back-to-home") })).toBeDefined();
+    });
+
+    it("hydrates a page without data script (the HTML of an older build) in French, without mismatch", async () => {
+      openPage("/mentions-legales", prerendered("/mentions-legales"));
 
       await runClient();
 

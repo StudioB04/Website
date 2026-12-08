@@ -2,7 +2,8 @@ import { Breadcrumb as DSBreadcrumb } from "@studio_b04/ds/uikit";
 import type { ComponentProps, MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useI18n } from "@/i18n";
-import { findPage, getBreadcrumbTrail } from "@/router";
+import { findRoute } from "@/router";
+import { getBreadcrumbTrail } from "./breadcrumbTrail";
 
 export type BreadcrumbProps = Omit<ComponentProps<typeof DSBreadcrumb>, "items" | "currentPageLabel">;
 
@@ -10,12 +11,12 @@ export default function Breadcrumb({ onClick, ...restProps }: BreadcrumbProps) {
   const { locale, t } = useI18n();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const pageId = findPage(pathname)?.pageId;
-  const trail = pageId ? getBreadcrumbTrail(pageId, locale) : null;
+  const route = findRoute(pathname);
+  const trail = route ? getBreadcrumbTrail(route, locale) : null;
 
   if (!trail) return null;
 
-  const items = trail.items.map(({ label, to }) => (to === undefined ? { label } : { label, href: to }));
+  const items = trail.items.map(({ label, to }) => ({ label, href: to }));
 
   function handleClick(event: MouseEvent<HTMLElement>) {
     onClick?.(event);

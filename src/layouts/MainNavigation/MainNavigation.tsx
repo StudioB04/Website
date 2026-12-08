@@ -2,39 +2,42 @@ import clsx from "clsx";
 import { useRef, type ComponentRef } from "react";
 import { useI18n } from "@/i18n";
 import { Link, useLocation } from "react-router";
-import { getPath, isCurrentPage } from "@/router";
+import { getPageKey, isCurrentPage, Routes } from "@/router";
 import { useWindowSize } from "@studio_b04/ds/hooks";
 import { Button, Dialog } from "@studio_b04/ds/uikit";
+import { InternalLink } from "@/components";
 
 import "./MainNavigation.css";
 
 function MainNavigationInner({ variant = "mobile", onChange }: { variant?: "desktop" | "mobile"; onChange?: () => void }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const { pathname } = useLocation();
   const { isMd } = useWindowSize();
 
   return (
     <nav className={clsx("main-navigation__inner", `main-navigation__inner--${variant}`)} role="navigation" aria-label={t("common.main-menu.title")}>
       <ul className="main-navigation__inner__list">
-        {["web", "print", "enseignes", "salons", "blog"].map(page => (
+        {[Routes.Web, Routes.Print, Routes.Enseignes, Routes.Salons, Routes.Blog].map(page => (
           <li key={page} className="main-navigation__inner__list__item">
             <Link
-              to={getPath(page, locale)}
+              to={page}
               className="main-navigation__inner__list__item__link"
               aria-current={isCurrentPage(page, pathname) ? "page" : undefined}
               onClick={() => onChange?.()}>
-              {t(`pages.${page}.link`)}
+              {t(`pages.${getPageKey(page)}.link`)}
             </Link>
           </li>
         ))}
 
         <li className="main-navigation__inner__list__item">
-          <Button
+          <InternalLink
+            as="button"
             className="main-navigation__inner__list__item__button"
             label={t("common.main-menu.cta")}
             iconStart="phone-call"
             shape="pill"
             variant="neutral"
+            href={Routes.Contact}
             size={isMd ? "sm" : "lg"}
           />
         </li>

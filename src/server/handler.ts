@@ -3,6 +3,8 @@
  * the list of addresses and the reading of the LinkedIn posts are provided by the caller (`site.ts` for Netlify, fakes in the tests).
  */
 
+import { locales, type Locale } from "@/i18n";
+import { LOCALE_COOKIE, resolveLocale } from "@/i18n/preference";
 import { LINKEDIN_DEFAULT_COUNT } from "@/linkedin";
 import type { LinkedinData } from "@/linkedin";
 
@@ -18,9 +20,10 @@ export interface RenderResult {
 export interface HandlerOptions {
   /** The `index.html` built by Vite, with the markers `<!--app-head-->`, `<!--app-html-->` and `<!--app-data-->`. */
   template: string;
-  /** `path` starts and ends with `/`. */
-  render: (path: string) => Promise<RenderResult>;
-  getAllRoutes: () => { path: string }[];
+  /** `path` starts with `/` and has no trailing slash (except the home); `locale` is the language of the visitor, which the address does not give. */
+  render: (path: string, locale: Locale) => Promise<RenderResult>;
+  /** The addresses of the pages, for the sitemap. */
+  routes: string[];
   /** A page of LinkedIn posts for `/api/linkedin-posts`, or `null` when they could not be read (token missing or refused). */
   getLinkedinPosts: (page: { start: number; count: number }) => Promise<LinkedinData | null>;
   /** Without a trailing slash. */
@@ -34,6 +37,12 @@ const CACHE_HEADERS = {
   "Cache-Control": "public, max-age=0, must-revalidate",
   "Netlify-CDN-Cache-Control": "public, durable, s-maxage=300, stale-while-revalidate=86400",
 };
+
+/**
+ * A page has one address for every language, so its answer depends on the `lang` cookie and on the browser's language: the CDN keeps one copy
+ * for each. Every page carries the same header, as Netlify requires.
+ */
+const PAGE_CACHE_HEADERS = { ...CACHE_HEADERS, "Netlify-Vary": `language=${locales.join("|")},cookie=${LOCALE_COOKIE}` };
 
 const LINKEDIN_POSTS_PATH = "/api/linkedin-posts";
 
@@ -60,7 +69,7 @@ function integerParam(value: string | null, fallback: number, min: number, max: 
   return number >= min && number <= max ? number : null;
 }
 
-export function createHandler({ template, render, getAllRoutes, getLinkedinPosts, siteUrl, noindex }: HandlerOptions) {
+export function createHandler({ template, render, routes, getLinkedinPosts, siteUrl, noindex }: HandlerOptions) {
   /** The replacements are functions: with a string, `$&` or `$'` in a text (a post, a price) would be interpreted by `replace`. */
   function fillTemplate({ html, head, data, locale }: RenderResult): string {
     return template
@@ -79,7 +88,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     if (noindex) return text("Not found", 404);
 
     const today = new Date().toISOString().slice(0, 10);
-    const urls = getAllRoutes().map(({ path }) => `  <url><loc>${siteUrl}${path}</loc><lastmod>${today}</lastmod></url>`);
+    const urls = routes.map(path => `  <url><loc>${siteUrl}${path}</loc><lastmod>${today}</lastmod></url>`);
 
     return text(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`,
@@ -101,7 +110,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     return data ? text(JSON.stringify(data), 200, "application/json", CACHE_HEADERS) : apiError("unavailable", 503);
   }
 
-  async function route(pathname: string, search: string): Promise<Response> {
+  async function route(pathname: string, search: string, headers: Headers): Promise<Response> {
     if (pathname === "/robots.txt") return robots();
     if (pathname === "/sitemap.xml") return sitemap();
     if (pathname === LINKEDIN_POSTS_PATH) return linkedinPosts(new URLSearchParams(search));
@@ -109,12 +118,15 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     /** A file address that does not exist (the CDN serves those that do): no need to render the error page. */
     if (/\.[^/]+$/.test(pathname)) return text("Not found", 404);
 
-    /** Leading slashes are reduced to one: `//example.com` must not become a redirect to another site. */
-    if (!pathname.endsWith("/")) return new Response(null, { status: 301, headers: { Location: `${pathname.replace(/^\/+/, "/")}/${search}` } });
+    /** One address per page: without a trailing slash. Leading slashes are reduced to one: `//example.com/` must not become a redirect to another site. */
+    if (pathname !== "/" && pathname.endsWith("/")) {
+      return new Response(null, { status: 301, headers: { Location: `${pathname.replace(/^\/+/, "/").replace(/\/+$/, "") || "/"}${search}` } });
+    }
 
-    const result = await render(pathname);
+    const locale = resolveLocale({ cookie: headers.get("cookie"), acceptLanguage: headers.get("accept-language") });
+    const result = await render(pathname, locale);
 
-    return text(fillTemplate(result), result.status, "text/html", CACHE_HEADERS);
+    return text(fillTemplate(result), result.status, "text/html", PAGE_CACHE_HEADERS);
   }
 
   async function respond(request: Request): Promise<Response> {
@@ -123,7 +135,7 @@ export function createHandler({ template, render, getAllRoutes, getLinkedinPosts
     const { pathname, search } = new URL(request.url);
 
     try {
-      const response = await route(pathname, search);
+      const response = await route(pathname, search, request.headers);
 
       return request.method === "HEAD" ? new Response(null, response) : response;
     } catch (error) {

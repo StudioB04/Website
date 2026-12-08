@@ -26,18 +26,18 @@ beforeEach(() => {
 
 describe("render and the data of the pages", () => {
   it("reads the posts of LinkedIn for the news page only, in French or in English", async () => {
-    await render("/blog/");
-    await render("/en/blog/");
+    await render("/actualites", "fr");
+    await render("/actualites", "en");
     expect(loadLinkedinPosts).toHaveBeenCalledTimes(2);
 
     loadLinkedinPosts.mockClear();
-    await render("/en/legal/");
-    await render("/404/");
+    await render("/mentions-legales", "en");
+    await render("/404");
     expect(loadLinkedinPosts).not.toHaveBeenCalled();
   });
 
   it("writes the posts of LinkedIn in the HTML of the news page, for the search engines", async () => {
-    const { html, locale } = await render("/blog/");
+    const { html, locale } = await render("/actualites");
 
     expect(locale).toBe("fr");
     expect(html).toContain(dictionaries.fr.pages.blog.title);
@@ -47,33 +47,34 @@ describe("render and the data of the pages", () => {
     expect(html).toContain(dictionaries.fr.pages.blog.read);
   });
 
-  it("writes them in English on the English page", async () => {
-    const { html } = await render("/en/blog/");
+  it("writes them in English for an English visitor", async () => {
+    const { html } = await render("/actualites", "en");
 
     expect(html).toContain(dictionaries.en.pages.blog.title);
     expect(html).toContain("November 24, 2026");
   });
 
   it("gives the same posts as a script tag, for the hydration, safe whatever the text of a post", async () => {
-    const { data } = await render("/blog/");
+    const { data } = await render("/actualites");
 
     expect(data).toMatch(/^<script type="application\/json" id="page-data">/);
     expect(data.slice(data.indexOf(">") + 1, data.lastIndexOf("</script>"))).not.toContain("<");
-    expect(dataOf(data)).toEqual({ linkedinPosts: linkedin });
+    expect(dataOf(data)).toEqual({ locale: "fr", linkedinPosts: linkedin });
   });
 
-  it("has no data script on the other pages", async () => {
-    expect((await render("/legal/")).data).toBe("");
-    expect((await render("/404/")).data).toBe("");
+  it("only gives the language of the visitor to the browser on the other pages, the not found page included", async () => {
+    expect(dataOf((await render("/mentions-legales", "en")).data)).toEqual({ locale: "en" });
+    expect(dataOf((await render("/", "fr")).data)).toEqual({ locale: "fr" });
+    expect(dataOf((await render("/404", "en")).data)).toEqual({ locale: "en" });
   });
 
   it("renders the news page without posts when the server could not read them, and says so in the data", async () => {
     loadLinkedinPosts.mockResolvedValue(null);
 
-    const { html, data } = await render("/blog/");
+    const { html, data } = await render("/actualites");
 
     expect(html).toContain(dictionaries.fr.pages.blog.empty);
     expect(html).not.toContain("<article");
-    expect(dataOf(data)).toEqual({ linkedinPosts: null });
+    expect(dataOf(data)).toEqual({ locale: "fr", linkedinPosts: null });
   });
 });

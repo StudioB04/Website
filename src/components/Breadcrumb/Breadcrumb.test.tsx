@@ -32,37 +32,37 @@ describe("Breadcrumb", () => {
   });
 
   it("renders nothing on an unknown address", () => {
-    renderAt("/inconnue/");
+    renderAt("/inconnue");
 
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
   it("shows the home page as a link, then the current page", () => {
-    renderAt("/legal/");
+    renderAt("/mentions-legales");
     const nav = screen.getByRole("navigation", { name: translate("fr", "common.breadcrumb.title") });
 
     const home = within(nav).getByRole("link", { name: translate("fr", "common.breadcrumb.home") });
     expect(home.getAttribute("href")).toBe("/");
 
-    const current = within(nav).getByText(translate("fr", "pages.legal.heading"));
+    const current = within(nav).getByText(translate("fr", "pages.legal.title"));
     expect(current.closest("[aria-current]")?.getAttribute("aria-current")).toBe("page");
     expect(within(nav).getAllByRole("link")).toHaveLength(1);
   });
 
   it("is in the language of the page", () => {
-    renderAt("/en/legal/", { locale: "en" });
+    renderAt("/mentions-legales", { locale: "en" });
     const nav = screen.getByRole("navigation", { name: translate("en", "common.breadcrumb.title") });
 
     expect(
       within(nav)
         .getByRole("link", { name: translate("en", "common.breadcrumb.home") })
         .getAttribute("href"),
-    ).toBe("/en/");
-    expect(within(nav).getByText(translate("en", "pages.legal.heading"))).toBeDefined();
+    ).toBe("/");
+    expect(within(nav).getByText(translate("en", "pages.legal.title"))).toBeDefined();
   });
 
   it("passes the other properties to the design system breadcrumb", () => {
-    renderAt("/legal/", { className: "custom", homeAsIcon: true, "aria-label": "Chemin" });
+    renderAt("/mentions-legales", { className: "custom", homeAsIcon: true, "aria-label": "Chemin" });
     const nav = screen.getByRole("navigation", { name: "Chemin" });
 
     expect(nav.classList.contains("custom")).toBe(true);
@@ -75,39 +75,39 @@ describe("Breadcrumb", () => {
 
   describe("click on a link", () => {
     it("navigates without reloading the page", () => {
-      renderAt("/en/legal/", { locale: "en" });
+      renderAt("/mentions-legales", { locale: "en" });
 
       const notPrevented = fireEvent.click(screen.getByRole("link", { name: translate("en", "common.breadcrumb.home") }));
 
       expect(notPrevented).toBe(false);
-      expect(screen.getByRole("status").textContent).toBe("/en/");
+      expect(screen.getByRole("status").textContent).toBe("/");
     });
 
     it.each([{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }])("leaves the browser alone with %o", modifier => {
       document.addEventListener("click", blockNavigation);
-      renderAt("/legal/");
+      renderAt("/mentions-legales");
 
       fireEvent.click(screen.getByRole("link", { name: translate("fr", "common.breadcrumb.home") }), modifier);
 
-      expect(screen.getByRole("status").textContent).toBe("/legal/");
+      expect(screen.getByRole("status").textContent).toBe("/mentions-legales");
     });
 
     it("calls onClick first and does not navigate when it prevents the default action", () => {
       document.addEventListener("click", blockNavigation);
       const onClick = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
-      renderAt("/legal/", { onClick });
+      renderAt("/mentions-legales", { onClick });
 
       fireEvent.click(screen.getByRole("link", { name: translate("fr", "common.breadcrumb.home") }));
 
       expect(onClick).toHaveBeenCalledOnce();
-      expect(screen.getByRole("status").textContent).toBe("/legal/");
+      expect(screen.getByRole("status").textContent).toBe("/mentions-legales");
     });
 
     it("ignores a click outside the links", () => {
-      renderAt("/legal/");
+      renderAt("/mentions-legales");
 
       expect(fireEvent.click(screen.getByRole("navigation"))).toBe(true);
-      expect(screen.getByRole("status").textContent).toBe("/legal/");
+      expect(screen.getByRole("status").textContent).toBe("/mentions-legales");
     });
   });
 });

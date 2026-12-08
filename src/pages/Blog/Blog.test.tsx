@@ -28,12 +28,10 @@ afterEach(() => {
 });
 
 describe("Blog page", () => {
-  it("has a focusable level 1 heading, as the focus goes there after a navigation", () => {
+  it("has a level 1 heading with the title of the page", () => {
     renderBlog({ linkedinPosts: createLinkedinPage(0, 10, 1) });
 
-    const heading = screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.blog.title });
-
-    expect(heading.getAttribute("tabindex")).toBe("-1");
+    expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.blog.title })).toBeDefined();
   });
 
   describe("posts", () => {

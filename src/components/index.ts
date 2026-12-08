@@ -1,4 +1,4 @@
-export { default as AppLink } from "./AppLink/AppLink";
+export { default as InternalLink } from "./InternalLink/InternalLink";
 export { default as ErrorPage } from "./ErrorPage/ErrorPage";
 export { default as GlassBlock } from "./GlassBlock/GlassBlock";
 export { default as SettingsPanel } from "./SettingsPanel/SettingsPanel";

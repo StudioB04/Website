@@ -1,57 +1,55 @@
-import { Route, Routes, useLocation } from "react-router";
-import { type Locale } from "@/i18n";
+import { Route, Routes as RouteList, useLocation } from "react-router";
+import { useI18n } from "@/i18n";
 import { MainLayout } from "@/layouts";
 import { ErrorPage } from "@/components";
 import { useEffect, useRef } from "react";
 import { getPageMeta } from "@/head";
-import { findPage, getLocaleFromPath, getPages } from "@/router";
+import { findRoute, Routes } from "@/router";
+import Blog from "@/pages/Blog/Blog";
+import Enseignes from "@/pages/Enseignes/Enseignes";
+import Home from "@/pages/Home/Home";
+import Legal from "@/pages/Legal/Legal";
+import Print from "@/pages/Print/Print";
+import Salons from "@/pages/Salons/Salons";
+import Web from "@/pages/Web/Web";
 import PageErrorBoundary from "../ErrorBoundary/ErrorBoundary";
-
-function useDocumentUpdate(pathname: string, locale: Locale, pageId: string | null) {
-  const lastPathname = useRef(pathname);
-
-  useEffect(() => {
-    const { title, description } = getPageMeta(pageId, locale);
-    document.documentElement.lang = locale;
-    document.title = title;
-    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
-
-    globalThis?.scrollTo?.({ top: 0 });
-
-    if (lastPathname.current === pathname) return;
-
-    lastPathname.current = pathname;
-    document.querySelector<HTMLElement>("#main h1")?.focus();
-  }, [pathname, locale, pageId]);
-}
-
-/**
- * The routes of one language: one per page of `src/pages`, found automatically. The address of each is the name of its folders, the same
- * in every language; the home, with no address, is the `index` route. Called as a function (a component around `<Route>`
- * would be rejected by React Router).
- */
-function pages() {
-  return getPages().map(({ id, slug, Component }) =>
-    slug ? <Route key={id} path={slug} element={<Component />} /> : <Route key={id} index element={<Component />} />,
-  );
-}
 
 export default function Router() {
   const { pathname } = useLocation();
-  const locale = getLocaleFromPath(pathname);
-  const pageId = findPage(pathname)?.pageId ?? null;
+  const { locale } = useI18n();
+  const route = findRoute(pathname);
+  const lastPathname = useRef(pathname);
 
-  useDocumentUpdate(pathname, locale, pageId);
+  useEffect(() => {
+    const { title, description } = getPageMeta(route, locale);
+    document.documentElement.lang = locale;
+    document.title = title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+  }, [locale, route]);
+
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    globalThis?.scrollTo?.({ top: 0 });
+    lastPathname.current = pathname;
+  }, [pathname]);
 
   return (
-    <Routes>
+    <RouteList>
       <Route element={<MainLayout />}>
         <Route element={<PageErrorBoundary />}>
-          <Route path="/">{pages()}</Route>
-          <Route path="en">{pages()}</Route>
+          {/* Pages */}
+          <Route path={Routes.Home} element={<Home />} />
+          <Route path={Routes.Legal} element={<Legal />} />
+          <Route path={Routes.Web} element={<Web />} />
+          <Route path={Routes.Print} element={<Print />} />
+          <Route path={Routes.Enseignes} element={<Enseignes />} />
+          <Route path={Routes.Salons} element={<Salons />} />
+          <Route path={Routes.Blog} element={<Blog />} />
+
+          {/* Error 404 */}
           <Route path="*" element={<ErrorPage status={404} />} />
         </Route>
       </Route>
-    </Routes>
+    </RouteList>
   );
 }

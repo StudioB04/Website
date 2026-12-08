@@ -1,16 +1,17 @@
 import { StrictMode, type ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { dictionaries, translate } from "./i18n";
+import { dictionaries, localeNames, locales, translate, type Locale } from "./i18n";
+import { LOCALE_COOKIE } from "./i18n/preference";
 import { getPageMeta } from "@/head";
-import { getAllRoutes } from "@/router";
+import { Routes } from "@/router";
 
-function renderAt(path: string, extra?: ReactNode) {
+function renderAt(path: string, locale?: Locale, extra?: ReactNode) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <App pageData={locale ? { locale } : undefined} />
       {extra}
     </MemoryRouter>,
   );
@@ -22,13 +23,32 @@ function GoTo({ to, children }: { to: string; children: string }) {
   return <button onClick={() => navigate(to)}>{children}</button>;
 }
 
-describe("App", () => {
-  it.each(getAllRoutes())("renders $path with its title and lang", ({ path, pageId, locale }) => {
-    renderAt(path);
+/** The language button is in the settings dialog, which is closed in jsdom. */
+function languageButton(locale: Locale) {
+  return screen.getByRole("button", { name: localeNames[locale], hidden: true });
+}
 
-    expect(screen.getByRole("main")).toBeDefined();
-    expect(document.title).toBe(getPageMeta(pageId, locale).title);
-    expect(document.documentElement.lang).toBe(locale);
+afterEach(() => {
+  document.cookie = `${LOCALE_COOKIE}=; Path=/; Max-Age=0`;
+});
+
+describe("App", () => {
+  describe.each(locales)("in %s", locale => {
+    it.each(Object.values(Routes))("renders %s with its title and lang", path => {
+      renderAt(path, locale);
+
+      expect(screen.getByRole("main")).toBeDefined();
+      expect(document.title).toBe(getPageMeta(Object.values(Routes).find(route => route === path) ?? null, locale).title);
+      expect(document.documentElement.lang).toBe(locale);
+    });
+
+    it("shows the not found page for an unknown address, with the title of the error page", () => {
+      renderAt("/does-not-exist", locale);
+
+      expect(screen.getByRole("heading", { level: 1, name: translate(locale, "pages.error.title", { status: 404 }) })).toBeDefined();
+      expect(document.title).toBe(`${translate(locale, "pages.error.pageTitle", { status: 404 })} | StudioB04`);
+      expect(document.documentElement.lang).toBe(locale);
+    });
   });
 
   it("provides a skip link targeting the main landmark", () => {
@@ -39,66 +59,107 @@ describe("App", () => {
     expect(screen.getByRole("main").id).toBe("main");
   });
 
-  it("serves the French home page at the root, without redirect", () => {
+  it("serves the home page at the root, in French by default", () => {
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1 })).toBeDefined();
     expect(document.title).toBe(`${dictionaries.fr.pages.home.pageTitle} | StudioB04`);
     expect(document.documentElement.lang).toBe("fr");
   });
 
-  it("shows the not found page in French for unknown URLs without prefix", () => {
-    renderAt("/does-not-exist/");
-    expect(screen.getByRole("heading", { level: 1, name: translate("fr", "pages.error.title", { status: 404 }) })).toBeDefined();
+  it("serves a page at the same address in the language of the visitor", () => {
+    renderAt(Routes.Legal, "en");
+
+    expect(screen.getByRole("heading", { level: 1, name: dictionaries.en.pages.legal.title })).toBeDefined();
+
+    renderAt(Routes.Legal, "fr");
+
+    expect(screen.getByRole("heading", { level: 1, name: dictionaries.fr.pages.legal.title })).toBeDefined();
+  });
+
+  it("takes the language of the cookie when the server gave none (dev server)", () => {
+    document.cookie = `${LOCALE_COOKIE}=en; Path=/`;
+
+    renderAt("/");
+
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe(`${dictionaries.en.pages.home.pageTitle} | StudioB04`);
+  });
+
+  it("prefers the language of the server to the cookie, which the browser already agreed with when it hydrates", () => {
+    document.cookie = `${LOCALE_COOKIE}=en; Path=/`;
+
+    renderAt("/", "fr");
+
     expect(document.documentElement.lang).toBe("fr");
   });
 
-  it("shows the not found page in the locale of the URL", () => {
-    renderAt("/en/does-not-exist/");
-    expect(screen.getByRole("heading", { level: 1, name: translate("en", "pages.error.title", { status: 404 }) })).toBeDefined();
-    expect(document.documentElement.lang).toBe("en");
+  describe("language button", () => {
+    it("changes the language of the page without leaving it, and remembers the choice", () => {
+      renderAt(Routes.Legal, "fr");
+
+      fireEvent.click(languageButton("en"));
+
+      expect(document.documentElement.lang).toBe("en");
+      expect(document.title).toBe(`${dictionaries.en.pages.legal.pageTitle} | StudioB04`);
+      expect(screen.getByRole("heading", { level: 1, name: dictionaries.en.pages.legal.title })).toBeDefined();
+      expect(document.cookie).toContain(`${LOCALE_COOKIE}=en`);
+
+      fireEvent.click(languageButton("fr"));
+
+      expect(document.documentElement.lang).toBe("fr");
+      expect(document.cookie).toContain(`${LOCALE_COOKIE}=fr`);
+    });
+
+    it("keeps the language when the visitor goes to another page", () => {
+      renderAt("/", "fr", <GoTo to={Routes.Legal}>to legal</GoTo>);
+
+      fireEvent.click(languageButton("en"));
+      fireEvent.click(screen.getByRole("button", { name: "to legal" }));
+
+      expect(screen.getByRole("heading", { level: 1, name: dictionaries.en.pages.legal.title })).toBeDefined();
+    });
+
+    it("changes the language without going back to the top of the page, nor moving the focus to the heading", () => {
+      const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+      renderAt(Routes.Legal, "fr");
+      scrollTo.mockClear();
+
+      fireEvent.click(languageButton("en"));
+
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(document.activeElement).not.toBe(screen.getByRole("heading", { level: 1 }));
+      scrollTo.mockRestore();
+    });
   });
 
-  it("titles an unknown address like the error page, with the 404 status, in the language of the URL", () => {
-    renderAt("/does-not-exist/");
-    expect(document.title).toBe("Erreur 404 | StudioB04");
-
-    renderAt("/en/does-not-exist/");
-    expect(document.title).toBe("Error 404 | StudioB04");
-  });
-
-  it("keeps the same layout when navigating and when switching language", () => {
-    renderAt(
-      "/",
-      <>
-        <GoTo to="/legal/">to legal</GoTo>
-        <GoTo to="/en/legal/">to english</GoTo>
-      </>,
-    );
+  it("keeps the same layout when navigating", () => {
+    renderAt("/", undefined, <GoTo to={Routes.Legal}>to legal</GoTo>);
     const header = screen.getByRole("banner");
 
     fireEvent.click(screen.getByRole("button", { name: "to legal" }));
-    expect(document.title).toBe(`${dictionaries.fr.pages.legal.pageTitle} | StudioB04`);
-    expect(screen.getByRole("banner")).toBe(header);
 
-    fireEvent.click(screen.getByRole("button", { name: "to english" }));
-    expect(document.title).toBe(`${dictionaries.en.pages.legal.pageTitle} | StudioB04`);
-    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe(`${dictionaries.fr.pages.legal.pageTitle} | StudioB04`);
     expect(screen.getByRole("banner")).toBe(header);
   });
 
-  it("moves focus to the page heading after a client-side navigation, not on first render", () => {
+  it("goes back to the top of the page after a client-side navigation, not on first render", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+
     render(
       <StrictMode>
-        <MemoryRouter initialEntries={["/legal/"]}>
+        <MemoryRouter initialEntries={[Routes.Legal]}>
           <App />
           <GoTo to="/">to home</GoTo>
         </MemoryRouter>
       </StrictMode>,
     );
-    expect(document.activeElement).toBe(document.body);
+    expect(scrollTo).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "to home" }));
 
-    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(document.activeElement).toBe(document.body);
+    scrollTo.mockRestore();
   });
 });

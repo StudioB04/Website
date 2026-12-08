@@ -58,16 +58,29 @@ interface I18nValue {
   locale: Locale;
   messages: Messages;
   t: (key: MessageKey, params?: TranslationParams) => string;
+  /** The visitor chooses a language (the language button). Does nothing without an `onLocaleChange` on the provider. */
+  setLocale: (locale: Locale) => void;
 }
 
-function createI18n(locale: Locale): I18nValue {
-  return { locale, messages: dictionaries[locale], t: (key, params) => translate(locale, key, params) };
+/** Same function on every render, so that the value of the provider only changes with the language. */
+function ignoreLocale() {}
+
+function createI18n(locale: Locale, setLocale: (locale: Locale) => void): I18nValue {
+  return { locale, messages: dictionaries[locale], t: (key, params) => translate(locale, key, params), setLocale };
 }
 
-const I18nContext = createContext<I18nValue>(createI18n(defaultLocale));
+const I18nContext = createContext<I18nValue>(createI18n(defaultLocale, ignoreLocale));
 
-export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
-  const value = useMemo(() => createI18n(locale), [locale]);
+export function I18nProvider({
+  locale,
+  onLocaleChange = ignoreLocale,
+  children,
+}: {
+  locale: Locale;
+  onLocaleChange?: (locale: Locale) => void;
+  children: ReactNode;
+}) {
+  const value = useMemo(() => createI18n(locale, onLocaleChange), [locale, onLocaleChange]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

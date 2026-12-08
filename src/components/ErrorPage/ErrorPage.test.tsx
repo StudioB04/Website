@@ -25,7 +25,7 @@ describe("ErrorPage", () => {
     for (const line of translate(locale, "pages.error.text").split("\n")) {
       expect(container.textContent).toContain(line);
     }
-    expect(screen.getByRole("link", { name: translate(locale, "common.buttons.back-to-home") }).getAttribute("href")).toBe(locale === "fr" ? "/" : "/en/");
+    expect(screen.getByRole("link", { name: translate(locale, "common.buttons.back-to-home") }).getAttribute("href")).toBe("/");
   });
 
   it("is a 404 by default", () => {
