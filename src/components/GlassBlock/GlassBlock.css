@@ -8,19 +8,39 @@
   justify-content: center;
   align-items: center;
   border-radius: var(--ds-radius-2xl);
-  padding: var(--ds-spacing-xl);
-  overflow: hidden;
+  padding: var(--glass-block-padding);
   z-index: 1;
   background-color: rgba(255 255 255 / 10%);
   backdrop-filter: blur(var(--ds-size-6px));
   filter: brightness(97%);
-
+  background-color: light-dark(rgba(255 255 255 / 80%), rgba(0 0 0 / 80%));
   box-shadow:
     inset calc(1 * var(--ds-size-4px)) calc(-1 * var(--ds-size-4px)) var(--ds-size-8px) calc(-1 * var(--ds-size-4px)) rgba(255 255 255 / 50%),
     inset calc(-1 * var(--ds-size-4px)) calc(1 * var(--ds-size-4px)) var(--ds-size-8px) calc(-1 * var(--ds-size-4px)) rgba(255 255 255 / 70%),
     inset calc(1 * var(--ds-size-12px)) calc(-1 * var(--ds-size-12px)) var(--ds-size-24px) calc(-1 * var(--ds-size-12px)) rgba(255 255 255 / 20%),
     inset calc(-1 * var(--ds-size-12px)) calc(1 * var(--ds-size-12px)) var(--ds-size-24px) calc(-1 * var(--ds-size-12px)) rgba(255 255 255 / 30%),
     inset 0 0 var(--ds-size-2px) rgba(0 0 0 / 80%);
+
+  --glass-block-padding: var(--ds-spacing-xl);
+
+  @media screen and (width > 37.5rem) {
+    --glass-block-padding: var(--ds-spacing-2xl);
+  }
+
+  /* md */
+  @media screen and (width > 61.25rem) {
+    --glass-block-padding: var(--ds-spacing-3xl);
+  }
+
+  /* lg */
+  @media screen and (width > 75rem) {
+    --glass-block-padding: var(--ds-spacing-6xl);
+  }
+
+  /* xl */
+  @media screen and (width > 115rem) {
+    --glass-block-padding: var(--ds-spacing-8xl);
+  }
 
   &::before,
   &::after {
@@ -32,11 +52,24 @@
   }
 
   &::before {
-    background: linear-gradient(-45deg, rgba(255 255 255 / 20%) 0%, transparent 45%, transparent 55%, rgba(255 255 255 / 15%) 100%);
+    background: linear-gradient(45deg, var(--background-color-primary) 0%, var(--background-color-primary) 100%);
+    opacity: 0.15;
   }
 
   &::after {
-    background: linear-gradient(-45deg, var(--background-color-brand-solid) 0%, var(--background-color-alt-solid) 100%);
-    opacity: 0.075;
+    background: linear-gradient(135deg, var(--background-color-brand-solid) 0%, var(--background-color-alt-solid) 100%);
+    opacity: 0.05;
+  }
+
+  .glass-block__background {
+    --glass-block-background-offset: var(--ds-size-6px);
+    position: absolute;
+    inset: var(--glass-block-background-offset);
+    border-radius: calc(var(--ds-radius-2xl) - var(--glass-block-background-offset));
+    inline-size: calc(100% - calc(var(--glass-block-background-offset) * 2));
+    height: calc(100% - calc(var(--glass-block-background-offset) * 2));
+    object-fit: cover;
+    z-index: -2;
+    opacity: 0.5;
   }
 }

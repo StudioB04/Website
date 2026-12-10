@@ -115,7 +115,7 @@ function getOriginalPosts(urns: string[], accessToken: string): Promise<Record<s
 
 /** An image URN of the form that the images call wants: LinkedIn gives the logos and the profile pictures in the legacy form, with the same identifier. */
 function toImageUrn(urn?: string): string | undefined {
-  return urn?.replace("urn:li:digitalmediaAsset:", "urn:li:image:");
+  return urn?.replace?.("urn:li:digitalmediaAsset:", "urn:li:image:");
 }
 
 /**

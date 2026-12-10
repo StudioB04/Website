@@ -9,9 +9,7 @@ export default function Legal() {
   return (
     <div className="grid gap-x-8xl gap-y-3xl desktop:grid-cols-[3fr_1fr] items-start">
       <div className="flex flex-col gap-3xl max-w-2xl">
-        <PageHeader title={t("pages.legal.title")} />
-
-        <Markdown>{t("pages.legal.date", { date: formatDate("2026-11-24", locale) })}</Markdown>
+        <PageHeader title={t("pages.legal.title")} description={t("pages.legal.date", { date: formatDate("2026-11-24", locale) })} />
 
         {["brand", "responsability", "edition", "hosting"].map(section => (
           <div key={section}>

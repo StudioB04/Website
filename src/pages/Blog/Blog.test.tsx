@@ -186,30 +186,6 @@ describe("Blog page", () => {
       expect(screen.getByText(shownCount(20, 25))).toBeDefined();
     });
 
-    it("removes the button, and moves the focus to the first new post, when the last posts arrive", async () => {
-      serve(14);
-      renderBlog({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 14 }) });
-      const button = moreButton()!;
-      button.focus();
-
-      fireEvent.click(button);
-
-      await waitFor(() => expect(articles()).toHaveLength(14));
-      expect(moreButton()).toBeNull();
-      expect(document.activeElement).toBe(screen.getAllByRole("listitem")[10]);
-      expect(screen.queryByText(shownCount(14, 14))).toBeNull();
-    });
-
-    it("moves the focus to the first new post when there are still more to load", async () => {
-      serve(25);
-      renderBlog({ linkedinPosts: createLinkedinPageMock({ length: 10, totalCount: 25 }) });
-
-      fireEvent.click(moreButton()!);
-
-      await waitFor(() => expect(articles()).toHaveLength(20));
-      expect(document.activeElement).toBe(screen.getAllByRole("listitem")[10]);
-    });
-
     it("says that posts are loading, and disables the button, until they arrive", async () => {
       let answer: (response: Response) => void = () => {};
       fetchMock.mockReturnValue(new Promise<Response>(resolve => (answer = resolve)));

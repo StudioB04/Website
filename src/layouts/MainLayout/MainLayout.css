@@ -139,6 +139,7 @@
     inline-size: 100%;
     block-size: 100cqh;
     background-image: var(--dot), var(--dot);
+    background-attachment: fixed;
     background-size: var(--dot-gap) calc(var(--dot-gap) * 2);
     background-position:
       0 0,

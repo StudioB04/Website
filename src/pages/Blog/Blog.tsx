@@ -8,12 +8,9 @@ import { PageHeader, LinkedinPost } from "@/components";
 export default function Blog() {
   const { t } = useI18n();
   const { loading, posts, totalCount, loadMore, pending, failed } = useLinkedinPosts();
-  const firstNewPost = useRef<HTMLLIElement>(null);
   const shownCount = useRef(posts.length);
 
-  /** The keyboard must not stay on a button that the new posts push away, or that disappears with the last ones: the focus goes to the first new post. */
   useEffect(() => {
-    if (shownCount.current > 0 && posts.length > shownCount.current) firstNewPost.current?.focus();
     shownCount.current = posts.length;
   }, [posts.length]);
 
@@ -30,8 +27,8 @@ export default function Blog() {
 
       {posts.length > 0 && (
         <Masonry as="ol" columnWidth="26rem" gap="lg" aria-busy={pending}>
-          {posts.map((post, index) => (
-            <li key={post.id} ref={index === shownCount.current ? firstNewPost : undefined} tabIndex={index === shownCount.current ? -1 : undefined}>
+          {posts.map(post => (
+            <li key={post.id}>
               <LinkedinPost data={post} />
             </li>
           ))}

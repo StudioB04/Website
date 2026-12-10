@@ -1,10 +1,11 @@
 import { GlassBlock } from "@/components";
 import { Badge } from "@studio_b04/ds/uikit";
+import type { GlassBlockProps } from "../GlassBlock/GlassBlock.type";
 
-export default function HeroSection() {
+export default function HeroSection({ background }: { background?: GlassBlockProps["background"] }) {
   return (
     <div className="relative">
-      <GlassBlock as="section" className="inline-full mbs-5xl! shadow-[0_1rem_1rem_-1rem_rgba(0,0,0,0.35)] px-5xl! pbs-5xl! xl:pbs-xl!">
+      <GlassBlock as="section" className="inline-full mbs-5xl! shadow-[0_1rem_1rem_-1rem_rgba(0,0,0,0.35)] px-5xl! pbs-5xl! xl:pbs-xl!" background={background}>
         <div className="flex flex-col @xl/glass-block:flex-row gap-3xl items-center justify-around">
           <div className="flex flex-col gap-3xl items-center xl:items-start justify-around max-w-xl">
             <h1 tabIndex={-1} className="font-bold leading-[1.15] text-title-sm text-center xl:text-start @3xl/glass-block:text-title-md">
