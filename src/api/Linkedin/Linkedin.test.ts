@@ -72,7 +72,7 @@ describe("getLinkedinPosts", () => {
           elements: [
             rawPost({
               id: "urn:li:share:1",
-              commentary: "Salon {hashtag|\\#|Lille}",
+              commentary: "Salon\n\n{hashtag|\\#|Lille} {hashtag|\\#|Nord}",
               createdAt: Date.UTC(2026, 0, 5),
               publishedAt: Date.UTC(2026, 0, 6),
               visibility: "PUBLIC",
@@ -87,8 +87,8 @@ describe("getLinkedinPosts", () => {
           id: "urn:li:share:1",
           type: "text",
           createdAt: new Date(Date.UTC(2026, 0, 6)),
-          text: "Salon **#Lille**",
-          hashtags: ["#Lille"],
+          text: "Salon",
+          hashtags: ["#Lille", "#Nord"],
           linkToPost: "https://www.linkedin.com/feed/update/urn:li:share:1/",
         },
       ]);
@@ -158,8 +158,8 @@ describe("getLinkedinPosts", () => {
   });
 
   describe("the text and the hashtags, written the way LinkedIn writes them", () => {
-    const textOf = async (commentary?: string) => {
-      serve({ "/rest/posts": { paging: { total: 1 }, elements: [rawPost({ commentary })] } });
+    const textOf = async (commentary?: string, others: Record<string, unknown> = {}) => {
+      serve({ ...others, "/rest/posts": { paging: { total: 1 }, elements: [rawPost({ commentary })] } });
 
       return (await getLinkedinPosts({ from: 0, length: 10 })).posts[0];
     };
@@ -168,10 +168,39 @@ describe("getLinkedinPosts", () => {
       expect(await textOf("Nouveau stand\npour un salon")).toMatchObject({ text: "Nouveau stand\npour un salon", hashtags: [] });
     });
 
-    it("writes a hashtag in bold, and lists it", async () => {
-      expect(await textOf("Salon {hashtag|\\#|Salon} et {hashtag|\\#|Lille}")).toMatchObject({
-        text: "Salon **#Salon** et **#Lille**",
+    it("takes the hashtags that end the post out of its text, and lists them", async () => {
+      expect(await textOf("Salon à Lille\n\n{hashtag|\\#|Salon} {hashtag|\\#|Lille}\n")).toMatchObject({
+        text: "Salon à Lille",
         hashtags: ["#Salon", "#Lille"],
+      });
+    });
+
+    it("writes a hashtag of the body in bold, without its #, and does not list it", async () => {
+      expect(await textOf("Salon {hashtag|\\#|Salon} et {hashtag|\\#|Lille} demain")).toMatchObject({
+        text: "Salon **Salon** et **Lille** demain",
+        hashtags: [],
+      });
+    });
+
+    it("keeps the hashtags of the body in the text, and lists only the ones that end the post", async () => {
+      expect(await textOf("{hashtag|\\#|Stand} à Lille et {hashtag|\\#|Salon} bientôt\n\n{hashtag|\\#|Nord} {hashtag|\\#|Hauts}")).toMatchObject({
+        text: "**Stand** à Lille et **Salon** bientôt",
+        hashtags: ["#Nord", "#Hauts"],
+      });
+    });
+
+    it("keeps a single hashtag at the end in the text, like a hashtag of the body", async () => {
+      expect(await textOf("Salon {hashtag|\\#|Lille}")).toMatchObject({ text: "Salon **Lille**", hashtags: [] });
+    });
+
+    it("keeps in the text the hashtags that something follows, even when they are together", async () => {
+      expect(await textOf("{hashtag|\\#|Lille} {hashtag|\\#|Salon} à bientôt")).toMatchObject({ text: "**Lille** **Salon** à bientôt", hashtags: [] });
+    });
+
+    it("lists each hashtag of the end once, whatever its case, with the spelling of the first", async () => {
+      expect(await textOf("Salon\n\n{hashtag|\\#|Lille} {hashtag|\\#|LILLE} {hashtag|\\#|Salon} {hashtag|\\#|lille}")).toMatchObject({
+        text: "Salon",
+        hashtags: ["#Lille", "#Salon"],
       });
     });
 
@@ -183,8 +212,57 @@ describe("getLinkedinPosts", () => {
       expect(await textOf("Stand n°1 #Lille")).toMatchObject({ text: "Stand n°1 #Lille", hashtags: [] });
     });
 
-    it("writes a mention as the name only", async () => {
-      expect((await textOf("Merci @[AdSystem](urn:li:organization:123) et @[Marie Dupont](urn:li:person:abc)")).text).toBe("Merci AdSystem et Marie Dupont");
+    it("writes a mention of a page in bold, as a link to its LinkedIn page that opens in a new tab", async () => {
+      expect((await textOf("Merci @[AdSystem](urn:li:organization:123)")).text).toBe("Merci [\\*\\*AdSystem\\*\\*](!!https://www.linkedin.com/company/123)");
+    });
+
+    it("escapes in the name of a mention what Markdown would read as a style, once LinkedIn's own backslashes are removed", async () => {
+      expect((await textOf("Merci @[A\\_B](urn:li:organization:12)")).text).toBe("Merci [\\*\\*A\\_B\\*\\*](!!https://www.linkedin.com/company/12)");
+    });
+
+    describe("a member that is mentioned", () => {
+      const merci = "Merci @[Marie Dupont](urn:li:person:abc)";
+
+      it("is written in bold, as a link to its profile, when LinkedIn gives its vanity name", async () => {
+        const post = await textOf(merci, { "/rest/people": { results: { "(id:abc)": { vanityName: "marie-dupont" } } } });
+
+        expect(post.text).toBe("Merci [\\*\\*Marie Dupont\\*\\*](!!https://www.linkedin.com/in/marie-dupont)");
+      });
+
+      it("is written in bold, without link, when LinkedIn gives no vanity name", async () => {
+        const post = await textOf(merci, { "/rest/people": { results: { "(id:abc)": { localizedFirstName: "Marie" } } } });
+
+        expect(post.text).toBe("Merci **Marie Dupont**");
+      });
+
+      it("is written in bold, without link, and the refusal is told, when LinkedIn refuses the members", async () => {
+        expect((await textOf(merci, { "/rest/people": forbidden() })).text).toBe("Merci **Marie Dupont**");
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("News: people:"));
+      });
+
+      it("is asked once, for the members of all the posts together and each one once", async () => {
+        serve({
+          "/rest/people": { results: {} },
+          "/rest/posts": {
+            paging: { total: 2 },
+            elements: [
+              rawPost({ commentary: "@[Marie](urn:li:person:abc) et @[Marie](urn:li:person:abc)" }),
+              rawPost({ commentary: "@[Paul](urn:li:person:def) et @[AdSystem](urn:li:organization:1)" }),
+            ],
+          },
+        });
+
+        await getLinkedinPosts({ from: 0, length: 10 });
+
+        expect(calls("/rest/people")).toHaveLength(1);
+        expect(new URL(calls("/rest/people")[0]).searchParams.get("ids")).toBe("List((id:abc),(id:def))");
+      });
+
+      it("is not asked when only pages are mentioned", async () => {
+        await textOf("Merci @[AdSystem](urn:li:organization:123)");
+
+        expect(calls("/rest/people")).toHaveLength(0);
+      });
     });
 
     it("removes the backslash that protects a reserved character, and keeps the character", async () => {
@@ -228,7 +306,7 @@ describe("getLinkedinPosts", () => {
 
       it("writes an address that follows a hashtag or a mention next to it", async () => {
         expect((await textOf("{hashtag|\\#|Lille} @[AdSystem](urn:li:organization:1) https://lnkd.in/a")).text).toBe(
-          "**#Lille** AdSystem [https://lnkd.in/a](!!https://lnkd.in/a)",
+          "**Lille** [\\*\\*AdSystem\\*\\*](!!https://www.linkedin.com/company/1) [https://lnkd.in/a](!!https://lnkd.in/a)",
         );
       });
 
@@ -404,7 +482,23 @@ describe("getLinkedinPosts", () => {
         },
       );
 
-      expect((await first()).originalPost?.text).toBe("Bravo Translucide **#A11Y** [https://lnkd.in/a](!!https://lnkd.in/a)");
+      expect((await first()).originalPost?.text).toBe(
+        "Bravo [\\*\\*Translucide\\*\\*](!!https://www.linkedin.com/company/1) **A11Y** [https://lnkd.in/a](!!https://lnkd.in/a)",
+      );
+    });
+
+    it("writes a member mentioned in the original post as a link to its profile", async () => {
+      const repost = repostOf("urn:li:share:100");
+      serveReposts(
+        [repost],
+        { "urn:li:share:100": original({ commentary: "Merci @[Marie Dupont](urn:li:person:abc)" }) },
+        {
+          "/rest/organizationsLookup": organizations,
+          "/rest/people": { results: { "(id:abc)": { vanityName: "marie-dupont" } } },
+        },
+      );
+
+      expect((await first()).originalPost?.text).toBe("Merci [\\*\\*Marie Dupont\\*\\*](!!https://www.linkedin.com/in/marie-dupont)");
     });
 
     it("gives the name and the profile picture of a member who wrote the post, first name first", async () => {

@@ -20,7 +20,7 @@ export default function Web() {
                 </Markdown>
               </p>
 
-              <div className="flex gap-3xl items-center">
+              <div className="flex flex-wrap gap-3xl items-center">
                 <Button label="Parlons de votre projet" />
                 <Button label="Voir les tarifs" shape="outline" />
               </div>

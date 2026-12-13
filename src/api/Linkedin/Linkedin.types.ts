@@ -21,9 +21,9 @@ export interface LinkedinPost {
   createdAt: Date;
   /** The image of the post: its first image, or the thumbnail of its video or of its link. Absent when the post has none. */
   image?: { url: string; alt: string };
-  /** The text as a reader sees it on LinkedIn, hashtags included (`#Salon`), its addresses written as Markdown links that open in a new tab (`[url](!!url)`). Empty when the post has no text. */
+  /** The text as a reader sees it on LinkedIn, its addresses written as Markdown links that open in a new tab (`[url](!!url)`). The hashtags of its body stay in it, in bold and without their `#` (`**Salon**`), and so do the names that it mentions with an `@`, which are also links to the LinkedIn page of the page or to the profile of the member (`[\*\*ATECNA\*\*](!!https://www.linkedin.com/company/10164698)`; a member stays in bold, without link, when LinkedIn gives no vanity name); the group of two hashtags or more that ends it is taken out (see `hashtags`). Empty when the post has no text. */
   text: string;
-  /** The hashtags of the text, `#` included, each once. */
+  /** The group of two hashtags or more that ends the post, taken out of `text`: `#` included, each once whatever its case. Empty when the post does not end with such a group. */
   hashtags: string[];
   /** The address of the post on LinkedIn. */
   linkToPost: string;
@@ -76,10 +76,14 @@ export interface LinkedinApiOrganization {
   logoV2?: { cropped?: string; original?: string };
 }
 
-/** What LinkedIn tells of a member: the first name, the last name and the profile picture (an image URN of the legacy form, `urn:li:digitalmediaAsset:…`). */
+/**
+ * What LinkedIn tells of a member: the first name, the last name, the vanity name that ends the address of its profile (`linkedin.com/in/<vanityName>`) and the
+ * profile picture (an image URN of the legacy form, `urn:li:digitalmediaAsset:…`).
+ */
 export interface LinkedinApiPerson {
   localizedFirstName?: string;
   localizedLastName?: string;
+  vanityName?: string;
   profilePicture?: { displayImage?: string };
 }
 

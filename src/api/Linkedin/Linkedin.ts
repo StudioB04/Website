@@ -118,6 +118,36 @@ function toImageUrn(urn?: string): string | undefined {
   return urn?.replace?.("urn:li:digitalmediaAsset:", "urn:li:image:");
 }
 
+/** The members of these identifiers, key by identifier (LinkedIn keys its answer `(id:…)`). The ones that LinkedIn refuses are not in the answer. */
+async function getPeople(ids: string[], accessToken: string): Promise<Record<string, LinkedinApiPerson>> {
+  const people = await readInBatches("people", ids, async batch => {
+    const { results = {} } = await request<{ results?: Record<string, LinkedinApiPerson> }>(
+      "/rest/people",
+      `ids=List(${batch.map(id => `(id:${id})`).join(",")})`,
+      accessToken,
+    );
+
+    return results;
+  });
+
+  return Object.fromEntries(Object.entries(people).map(([key, person]) => [/^\(id:(.*)\)$/.exec(key)?.[1] ?? key, person]));
+}
+
+/** A mention in a commentary: `@[Name](urn:li:organization:123)`, or `urn:li:person:…` for a member. Its groups are the name, the type and the identifier. */
+const MENTION = /@\[([^\]]*)\]\(urn:li:([^:)]*):([^)]*)\)/g;
+
+/**
+ * The vanity name of the members that these commentaries mention with an `@`, key by identifier: it ends the address of their profile (`linkedin.com/in/<vanity
+ * name>`), which the URN of a member does not give. The members that LinkedIn refuses, or that have no vanity name, are not in the answer.
+ */
+async function getVanityNames(commentaries: (string | undefined)[], accessToken: string): Promise<Record<string, string>> {
+  const mentions = commentaries.flatMap(commentary => [...(commentary ?? "").matchAll(MENTION)]);
+  const ids = [...new Set(mentions.flatMap(([, , type, id]) => (type === "person" ? [id] : [])))];
+  const people = await getPeople(ids, accessToken);
+
+  return Object.fromEntries(Object.entries(people).flatMap(([id, { vanityName }]) => (vanityName ? [[id, vanityName]] : [])));
+}
+
 /**
  * The name and the picture (logo or profile picture) of these authors, whose URN is `urn:li:organization:…` for a page and `urn:li:person:…` for a member. The
  * ones that LinkedIn refuses, or that have no name, are not in the answer.
@@ -135,15 +165,7 @@ async function getAuthors(urns: string[], accessToken: string): Promise<Record<s
 
       return results;
     }),
-    readInBatches("people", idsOf("person"), async batch => {
-      const { results = {} } = await request<{ results?: Record<string, LinkedinApiPerson> }>(
-        "/rest/people",
-        `ids=List(${batch.map(id => `(id:${id})`).join(",")})`,
-        accessToken,
-      );
-
-      return results;
-    }),
+    getPeople(idsOf("person"), accessToken),
   ]);
 
   const authors: Record<string, LinkedinAuthor> = {};
@@ -152,9 +174,8 @@ async function getAuthors(urns: string[], accessToken: string): Promise<Record<s
     if (localizedName) authors[`urn:li:organization:${id}`] = { name: localizedName, imageUrn: toImageUrn(logoV2?.cropped ?? logoV2?.original) };
   });
 
-  Object.entries(people).forEach(([key, { localizedFirstName = "", localizedLastName = "", profilePicture }]) => {
+  Object.entries(people).forEach(([id, { localizedFirstName = "", localizedLastName = "", profilePicture }]) => {
     const name = `${localizedFirstName} ${localizedLastName}`.trim();
-    const id = /^\(id:(.*)\)$/.exec(key)?.[1] ?? key;
 
     if (name) authors[`urn:li:person:${id}`] = { name, imageUrn: toImageUrn(profilePicture?.displayImage) };
   });
@@ -173,16 +194,16 @@ function getType({ content, reshareContext }: LinkedinApiPost): LinkedinPost["ty
 
 /**
  * The text as a reader sees it on LinkedIn, with its addresses as Markdown links. LinkedIn writes it in its "little text format": a hashtag is
- * `{hashtag|\#|Name}`, a mention is `@[Name](urn:li:organization:123)` and a reserved character is preceded by a `\`. This syntax comes from LinkedIn's
- * documentation: to check with a real post.
+ * `{hashtag|\#|Name}`, a mention is `@[Name](urn:li:organization:123)` (`urn:li:person:…` for a member) and a reserved character is preceded by a `\`. A
+ * real post, read in December 2026, confirmed this syntax. A mention is written in bold, like a hashtag of the body; a mention of a page is also a link to
+ * its LinkedIn page, opened in a new tab. A member is a link to its profile when `vanityNames` (key by identifier) has its vanity name, and only in bold
+ * otherwise. The bold of a link is written `\*\*`: the Markdown of the design system gives the label of a link to `Link`, which writes it itself, and a label that
+ * is already formatted makes it fail.
  */
-function getText(commentary = ""): string {
+function getText(commentary = "", vanityNames: Record<string, string> = {}): string {
   return commentary
-    .replace(/\{hashtag\|\\#\|([^}]*)\}/g, "**#$1**")
-    .replace(/@\[([^\]]*)\]\(urn:li:[^)]*\)/g, "$1")
+    .replace(/\{hashtag\|\\#\|([^}]*)\}/g, "**$1**")
     .replace(/\\([\s\S])/g, "$1")
-    .replaceAll("studioB04", "**StudioB04**")
-    .replaceAll("StudioB04", "**StudioB04**")
     .replace(/https?:\/\/[^\s<>"]+/g, url => {
       let end = "";
 
@@ -195,12 +216,31 @@ function getText(commentary = ""): string {
       const href = url.replace(/[()]/g, character => (character === "(" ? "%28" : "%29"));
 
       return `[${label}](!!${href})${end}`;
+    })
+    .replace(MENTION, (_mention, name: string, type: string, id: string) => {
+      const label = name.replace(/[\\`*_[\]]/g, "\\$&");
+      const paths: Record<string, string | undefined> = {
+        organization: `company/${encodeURIComponent(id)}`,
+        person: vanityNames[id] && `in/${encodeURIComponent(vanityNames[id])}`,
+      };
+
+      return paths[type] ? `[\\*\\*${label}\\*\\*](!!https://www.linkedin.com/${paths[type]})` : `**${label}**`;
     });
 }
 
-/** The hashtags of the text, `#` included, each once, in the order of the text. */
-function getHashtags(commentary = ""): string[] {
-  return [...new Set([...commentary.matchAll(/\{hashtag\|\\#\|([^}]+)\}/g)].map(([, name]) => `#${name}`))];
+/**
+ * The group of two hashtags or more that ends a commentary, taken out of it: the hashtags, `#` included and each once whatever its case (the first
+ * spelling wins), and the commentary without them. A single hashtag at the end is not a group, it stays in the commentary like the hashtags of its body.
+ */
+function splitTrailingHashtags(commentary = ""): { commentary: string; hashtags: string[] } {
+  const group = commentary.match(/(?:\{hashtag\|\\#\|[^}]+\}\s*){2,}$/)?.[0];
+
+  if (!group) return { commentary, hashtags: [] };
+
+  const names = [...group.matchAll(/\{hashtag\|\\#\|([^}]+)\}/g)].map(([, name]) => name);
+  const hashtags = names.filter((name, index) => names.findIndex(other => other.toLowerCase() === name.toLowerCase()) === index);
+
+  return { commentary: commentary.slice(0, -group.length).trimEnd(), hashtags: hashtags.map(name => `#${name}`) };
 }
 
 /** The image of a post once the assets are known: its picture, or the thumbnail of its video. Nothing when the post has none, or LinkedIn did not give it. */
@@ -218,6 +258,7 @@ function getOriginalPost(
   originals: Record<string, LinkedinApiPost>,
   authors: Record<string, LinkedinAuthor>,
   assets: Record<string, LinkedinAsset>,
+  vanityNames: Record<string, string>,
 ): LinkedinOriginalPost | undefined {
   const original = originals[reshareContext?.root ?? reshareContext?.parent ?? ""];
   const author = original && authors[original.author];
@@ -229,23 +270,25 @@ function getOriginalPost(
 
   return {
     author: { name: author.name, ...(logo ? { image: logo } : {}) },
-    text: getText(original.commentary),
+    text: getText(original.commentary, vanityNames),
     ...(image ? { image } : {}),
   };
 }
 
 /**
- * A page of posts of `LINKEDIN_AUTHOR`, from the most recently modified: `length` posts (20 at most, the limit of the API) from the `from`th (0 for the
- * most recent). The list comes first. Then, in cascade, only for the reposts: the posts that they show, then the name and the logo or profile picture of their
- * authors. Last, one call for the images and one for the videos that all these posts and authors cite only by their URN (more calls beyond 20 of them). A refused
- * call leaves what it was for without picture, or the repost without `originalPost`. Rejects when the token or the author is missing, or when LinkedIn refuses
- * the list (the token lasts 60 days).
+ * A page of posts of `LINKEDIN_AUTHOR`, from the most recently modified: `length` posts (20 at most, the limit of the API) from the `from`th (0 for the most
+ * recent). The list comes first. Then, in cascade, only for the reposts: the posts that they show, then the name and the logo or profile picture of their
+ * authors, and at the same time the vanity name of the members that the texts mention with an `@`, for the address of their profile. Last, one call for the
+ * images and one for the videos that all these posts and authors cite only by their URN (more calls beyond 20 of them). A refused call leaves what it was for
+ * without picture, or the repost without `originalPost`, or a member in bold without link. Rejects when the token or the author is missing, or when LinkedIn
+ * refuses the list (the token lasts 60 days).
  *
  * A trial in December 2026 showed that the token reads the posts of other authors (pages and members), their logos and their profile pictures, with
  * `r_organization_social` for the posts; LinkedIn still refuses a few posts (403, or 500 when a post is gone), which are then reposts without `originalPost`.
  *
  * Each post is given ready to be shown, as a `LinkedinPost`: its type, its date, its image, its text without LinkedIn's syntax, its hashtags, its address and,
- * for a repost, the post that it shows.
+ * for a repost, the post that it shows. Two hashtags or more that end the text are taken out of it and are the only ones that `hashtags` gives; the other
+ * hashtags stay in the text, without their `#`.
  */
 export async function getLinkedinPosts({ from, length }: { from: number; length: number }): Promise<LinkedinPage> {
   const { LINKEDIN_ACCESS_TOKEN: accessToken, LINKEDIN_AUTHOR: author } = process.env;
@@ -257,7 +300,10 @@ export async function getLinkedinPosts({ from, length }: { from: number; length:
 
   const originalUrns = [...new Set(elements.flatMap(({ reshareContext }) => reshareContext?.root ?? reshareContext?.parent ?? []))];
   const originals = await getOriginalPosts(originalUrns, accessToken);
-  const authors = await getAuthors([...new Set(Object.values(originals).map(original => original.author))], accessToken);
+  const [authors, vanityNames] = await Promise.all([
+    getAuthors([...new Set(Object.values(originals).map(original => original.author))], accessToken),
+    getVanityNames([...elements, ...Object.values(originals)].map(({ commentary }) => commentary), accessToken),
+  ]);
 
   const urns = [...elements, ...Object.values(originals)].map(post => findPicture(post)?.urn).concat(Object.values(authors).map(({ imageUrn }) => imageUrn));
   const urnsOf = (type: "image" | "video") => [...new Set(urns.filter((urn): urn is string => urn?.startsWith(`urn:li:${type}:`) ?? false))];
@@ -268,16 +314,17 @@ export async function getLinkedinPosts({ from, length }: { from: number; length:
 
   return {
     posts: elements.map(post => {
+      const { commentary, hashtags } = splitTrailingHashtags(post.commentary);
       const image = getImage(post, assets);
-      const originalPost = getOriginalPost(post, originals, authors, assets);
+      const originalPost = getOriginalPost(post, originals, authors, assets, vanityNames);
 
       return {
         id: post.id,
         type: getType(post),
         createdAt: new Date(post.publishedAt ?? post.createdAt),
         ...(image ? { image } : {}),
-        text: getText(post.commentary),
-        hashtags: getHashtags(post.commentary),
+        text: getText(commentary, vanityNames),
+        hashtags,
         linkToPost: `https://www.linkedin.com/feed/update/${post.id}/`,
         ...(originalPost ? { originalPost } : {}),
       };
