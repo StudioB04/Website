@@ -20,7 +20,7 @@ import type {
  * how many it wants (each "Voir plus" of the page). 20 at most (`MAX_LENGTH` of the API). Only the server reads it: the browser never imports a value
  * from this file (it would carry the code that reads LinkedIn), which is why the page does not say how many posts it wants.
  */
-export const LINKEDIN_PAGE_SIZE = 15;
+export const LINKEDIN_PAGE_SIZE = 20;
 
 /** The most identifiers that LinkedIn accepts in a batch (`ids=List(…)`): more are asked in several calls. */
 const BATCH_SIZE = 20;
@@ -302,7 +302,10 @@ export async function getLinkedinPosts({ from, length }: { from: number; length:
   const originals = await getOriginalPosts(originalUrns, accessToken);
   const [authors, vanityNames] = await Promise.all([
     getAuthors([...new Set(Object.values(originals).map(original => original.author))], accessToken),
-    getVanityNames([...elements, ...Object.values(originals)].map(({ commentary }) => commentary), accessToken),
+    getVanityNames(
+      [...elements, ...Object.values(originals)].map(({ commentary }) => commentary),
+      accessToken,
+    ),
   ]);
 
   const urns = [...elements, ...Object.values(originals)].map(post => findPicture(post)?.urn).concat(Object.values(authors).map(({ imageUrn }) => imageUrn));

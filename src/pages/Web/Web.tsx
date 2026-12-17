@@ -20,7 +20,7 @@ export default function Web() {
                 </Markdown>
               </p>
 
-              <div className="flex flex-wrap gap-3xl items-center">
+              <div className="flex flex-wrap gap-x-3xl gap-y-xl items-center">
                 <Button label="Parlons de votre projet" />
                 <Button label="Voir les tarifs" shape="outline" />
               </div>
@@ -33,11 +33,11 @@ export default function Web() {
                 <li className="absolute inset-s-[60%] inset-bs-[-5%]">
                   <Badge size="sm" label="Accessibilité" variant="alt" />
                 </li>
-                <li className="absolute inset-s-[85%] inset-bs-[40%]">
+                <li className="absolute inset-e-[-5%] inset-bs-[60%]">
                   <Badge size="sm" label="Simplicité" variant="purple" />
                 </li>
                 <li className="absolute inset-s-[-5%] inset-bs-[80%]">
-                  <Badge size="sm" label="Efficacité" variant="blue" />
+                  <Badge size="sm" label="#Efficacité" variant="blue" />
                 </li>
               </ul>
             </div>
