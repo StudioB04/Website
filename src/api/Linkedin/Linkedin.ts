@@ -276,7 +276,7 @@ function getOriginalPost(
 }
 
 /**
- * A page of posts of `LINKEDIN_AUTHOR`, from the most recently modified: `length` posts (20 at most, the limit of the API) from the `from`th (0 for the most
+ * A page of posts of `LINKEDIN_AUTHOR`, from the most recently created: `length` posts (20 at most, the limit of the API) from the `from`th (0 for the most
  * recent). The list comes first. Then, in cascade, only for the reposts: the posts that they show, then the name and the logo or profile picture of their
  * authors, and at the same time the vanity name of the members that the texts mention with an `@`, for the address of their profile. Last, one call for the
  * images and one for the videos that all these posts and authors cite only by their URN (more calls beyond 20 of them). A refused call leaves what it was for
@@ -295,7 +295,7 @@ export async function getLinkedinPosts({ from, length }: { from: number; length:
 
   if (!accessToken || !author) throw new Error("LINKEDIN_ACCESS_TOKEN or LINKEDIN_AUTHOR is missing.");
 
-  const search = new URLSearchParams({ q: "author", author, start: String(from), count: String(length), sortBy: "LAST_MODIFIED" }).toString();
+  const search = new URLSearchParams({ q: "author", author, start: String(from), count: String(length), sortBy: "CREATED" }).toString();
   const { elements, paging } = await request<{ elements: LinkedinApiPost[]; paging?: { total?: number } }>("/rest/posts", search, accessToken);
 
   const originalUrns = [...new Set(elements.flatMap(({ reshareContext }) => reshareContext?.root ?? reshareContext?.parent ?? []))];

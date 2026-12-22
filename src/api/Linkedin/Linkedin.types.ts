@@ -58,7 +58,7 @@ export interface LinkedinMeta {
   hasNext: boolean;
 }
 
-/** A page of posts, from the most recently modified to the oldest. */
+/** A page of posts, from the most recently created to the oldest. */
 export interface LinkedinPage {
   posts: LinkedinPost[];
   meta: LinkedinMeta;

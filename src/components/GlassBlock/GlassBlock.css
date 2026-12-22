@@ -19,7 +19,8 @@
     inset calc(-1 * var(--ds-size-4px)) calc(1 * var(--ds-size-4px)) var(--ds-size-8px) calc(-1 * var(--ds-size-4px)) rgba(255 255 255 / 70%),
     inset calc(1 * var(--ds-size-12px)) calc(-1 * var(--ds-size-12px)) var(--ds-size-24px) calc(-1 * var(--ds-size-12px)) rgba(255 255 255 / 20%),
     inset calc(-1 * var(--ds-size-12px)) calc(1 * var(--ds-size-12px)) var(--ds-size-24px) calc(-1 * var(--ds-size-12px)) rgba(255 255 255 / 30%),
-    inset 0 0 var(--ds-size-2px) rgba(0 0 0 / 80%);
+    inset 0 0 var(--ds-size-2px) rgba(0 0 0 / 80%),
+    0 var(--ds-size-15px) var(--ds-size-15px) calc(-1 * var(--ds-size-15px)) rgba(0 0 0 / 30%);
 
   --glass-block-padding: var(--ds-spacing-xl);
 

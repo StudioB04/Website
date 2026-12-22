@@ -85,26 +85,35 @@
     },
     "web": {
       "link": "Numérique",
-      "pageTitle": "Numérique",
-      "title": "Web",
-      "description": "Projets web du studio StudioB04."
+      "pageTitle": "Agence Web",
+      "description": "Projets web du studio StudioB04.",
+      "intro": {
+        "title": "Votre site devrait travailler pour vous",
+        "description": "Sites vitrine, boutiques en ligne, landing pages : des sites sur mesure, rapides, accessibles et bien référencés, conçus dans la métropole lilloise.",
+        "hashtags": {
+          "a11Y": "#accessibilité",
+          "efficiency": "#efficacité",
+          "simplicity": "#simplicité"
+        },
+        "cta": {
+          "contact": "Parlons de votre projet",
+          "prices": "Voir les tarifs"
+        }
+      }
     },
     "print": {
       "link": "Impression",
       "pageTitle": "Impression",
-      "title": "Print",
       "description": "Projets imprimés du studio StudioB04."
     },
     "enseignes": {
       "link": "Enseignes & Signalétique",
-      "pageTitle": "Enseignes",
-      "title": "Enseignes",
+      "pageTitle": "Enseignes & Signalétique",
       "description": "Projets d'enseignes du studio StudioB04."
     },
     "salons": {
       "link": "Salons & PLV",
-      "pageTitle": "Salons",
-      "title": "Salons",
+      "pageTitle": "Salons Salons & PLV",
       "description": "Projets de stands de salon du studio StudioB04."
     },
     "blog": {

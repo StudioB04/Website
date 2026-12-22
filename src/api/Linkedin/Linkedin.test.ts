@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe("getLinkedinPosts", () => {
   describe("the posts", () => {
-    it("asks LinkedIn for the posts of the author, most recently modified first, from the rank and for the length it is given", async () => {
+    it("asks LinkedIn for the posts of the author, most recently created first, from the rank and for the length it is given", async () => {
       serve({ "/rest/posts": { paging: { total: 0 }, elements: [] } });
 
       await getLinkedinPosts({ from: 30, length: 5 });
@@ -57,7 +57,7 @@ describe("getLinkedinPosts", () => {
       const [, init] = fetchMock.mock.calls[0];
 
       expect(new URL(url).origin).toBe("https://api.linkedin.com");
-      expect(Object.fromEntries(new URL(url).searchParams)).toEqual({ q: "author", author, start: "30", count: "5", sortBy: "LAST_MODIFIED" });
+      expect(Object.fromEntries(new URL(url).searchParams)).toEqual({ q: "author", author, start: "30", count: "5", sortBy: "CREATED" });
       expect(init?.headers).toMatchObject({
         Authorization: "Bearer secret-token",
         "X-Restli-Protocol-Version": "2.0.0",
